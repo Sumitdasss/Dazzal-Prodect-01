@@ -4,7 +4,7 @@ import "./globals.css";
 import Heading from "./Heading";
 import Footer from "./Fotter";
 import { Toaster } from "react-hot-toast";
-
+import Providers from "./providers";
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -28,19 +28,24 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <Heading />
+        <Providers>
 
-        <Toaster
-          position="top-right"
-          reverseOrder={false}
-        />
+          <Heading />
 
-        {children}
+          <Toaster
+            position="top-right"
+            reverseOrder={false}
+          />
 
-        <Footer />
+          {children}
+
+          <Footer />
+
+        </Providers>
       </body>
     </html>
   );

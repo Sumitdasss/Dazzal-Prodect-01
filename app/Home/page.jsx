@@ -7,6 +7,7 @@ import Infinity from "../Componant/Layout/InfoBar";
 import Catagori from "../Componant/Layout/Catagori"
 import FlashSale from "../Componant//Layout/Product"
 import BestProduct from "../Componant/Layout/BestProduct"
+import ProductPage from "../Componant/Layout/Animation"
 import {Banner} from "../Componant/Layout/Bannner"
 import "swiper/css";
 import "swiper/css/navigation";
@@ -127,6 +128,8 @@ const Page = () => {
       <FlashSale/>
       <BestProduct/>
       <Banner/>
+
+
     </div>
   );
 };

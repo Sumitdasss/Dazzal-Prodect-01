@@ -182,12 +182,17 @@ const normalizeSearchProduct = (product, categoryNames) => {
     product?.category?._id || product?.category || ""
   );
 
+  const categoryName =
+    product?.categoryName ||
+    categoryNames.get(categoryId) ||
+    "Other";
+
   return {
     id: String(product?._id || ""),
     slug: product?.slug || "",
     name: product?.name || "",
     brand: product?.brand || "",
-    category: categoryNames.get(categoryId) || "Other",
+    category: categoryName,
     price: sell,
     oldPrice: sell < price ? price : 0,
     img: resolveImage(
@@ -392,6 +397,11 @@ const Heading = () => {
   const [searchProducts, setSearchProducts] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState(false);
+  const [searchMeta, setSearchMeta] = useState({
+    matchedCategories: [],
+    didYouMean: null,
+    total: 0,
+  });
 
   /* =========================================
      MOUNT + OUTSIDE CLICK
@@ -475,6 +485,7 @@ const Heading = () => {
 
     if (!query) {
       setSearchProducts([]);
+      setSearchMeta({ matchedCategories: [], didYouMean: null, total: 0 });
       setSearchLoading(false);
       setSearchError(false);
       return;
@@ -488,7 +499,7 @@ const Heading = () => {
 
       try {
         const baseURL = API_URL.replace(/\/+$/, "");
-        const url = `${baseURL}/products/search?search=${encodeURIComponent(
+        const url = `${baseURL}/products/search/smart?search=${encodeURIComponent(
           query
         )}&limit=${SEARCH_LIMIT}`;
 
@@ -526,11 +537,20 @@ const Heading = () => {
             normalizeSearchProduct(product, categoryNames)
           )
         );
+
+        setSearchMeta({
+          matchedCategories: Array.isArray(searchData?.matchedCategories)
+            ? searchData.matchedCategories
+            : [],
+          didYouMean: searchData?.didYouMean || null,
+          total: Number(searchData?.total) || list.length,
+        });
       } catch (error) {
         if (error.name === "AbortError") return;
 
         console.error("Search error:", error);
         setSearchProducts([]);
+        setSearchMeta({ matchedCategories: [], didYouMean: null, total: 0 });
         setSearchError(true);
       } finally {
         if (!controller.signal.aborted) {
@@ -661,6 +681,39 @@ const Heading = () => {
                 </span>
               </div>
 
+              {(searchMeta.didYouMean ||
+                searchMeta.matchedCategories.length > 0) && (
+                <div className="flex flex-wrap items-center gap-2 border-b border-gray-100 px-4 py-2 text-xs">
+                  {searchMeta.didYouMean && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch(searchMeta.didYouMean)}
+                      className="text-gray-500 hover:text-[#b07d3c]"
+                    >
+                      Did you mean{" "}
+                      <span className="font-semibold text-[#b07d3c] underline">
+                        {searchMeta.didYouMean}
+                      </span>
+                      ?
+                    </button>
+                  )}
+
+                  {searchMeta.matchedCategories.map((category) => (
+                    <Link
+                      key={`${category.level}-${category.slug}`}
+                      href={`/categories/${category.slug}`}
+                      onClick={() => {
+                        setSearch("");
+                        setIsFocused(false);
+                      }}
+                      className="rounded-full border border-[#d4aa7a] px-2.5 py-1 font-medium text-[#8a5f26] transition hover:bg-[#f3e6d4]"
+                    >
+                      {category.name} ({category.count})
+                    </Link>
+                  ))}
+                </div>
+              )}
+
               <div className="flex h-[420px] flex-col md:flex-row">
                 <div className="flex w-full shrink-0 overflow-x-auto border-b bg-gray-50/50 md:w-[200px] md:flex-col md:overflow-y-auto md:border-b-0 md:border-r">
                   {["", ...resultCategories].map((category) => (
@@ -684,7 +737,7 @@ const Heading = () => {
                 <div className="flex-1 overflow-y-auto p-3">
                   {displayedProducts.length ? (
                     <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                      {displayedProducts.slice(0, 9).map((product) => (
+                      {displayedProducts.slice(0, 12).map((product) => (
                         <Link
                           key={product.id}
                           href={`/products/${product.slug || product.id}`}
@@ -729,6 +782,19 @@ const Heading = () => {
                           ? "Search failed. Please try again."
                           : "No products found."}
                     </p>
+                  )}
+
+                  {displayedProducts.length > 0 && (
+                    <Link
+                      href={`/Shop?search=${encodeURIComponent(search.trim())}`}
+                      onClick={() => setIsFocused(false)}
+                      className="mt-3 block rounded-lg bg-gray-50 py-2.5 text-center text-sm font-semibold text-[#b07d3c] hover:bg-[#f3e6d4]"
+                    >
+                      View all results
+                      {searchMeta.total > displayedProducts.length
+                        ? ` (${searchMeta.total})`
+                        : ""}
+                    </Link>
                   )}
                 </div>
               </div>

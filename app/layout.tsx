@@ -44,6 +44,12 @@ export default function RootLayout({
           {children}
 
           <Footer />
+        <Toaster
+          position="top-right"
+          toastOptions={{
+            duration: Infinity,
+          }}
+        />
 
         </Providers>
       </body>

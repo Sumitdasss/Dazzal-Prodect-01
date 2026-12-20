@@ -1,0 +1,274 @@
+
+/* =====================================
+   MAIN EDITOR
+===================================== */
+
+.rich-editor {
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #1f2937;
+}
+
+/* =====================================
+   TOOLBAR
+===================================== */
+
+.rte-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid #eeeeee;
+  background: #fafafa;
+}
+
+/* =====================================
+   BUTTON
+===================================== */
+
+.rte-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #374151;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.rte-button:hover {
+  border-color: #ddd6fe;
+  background: #eee9ff;
+  color: #4f46e5;
+}
+
+.rte-button-active {
+  border-color: #c4b5fd;
+  background: #e9e5ff;
+  color: #4f46e5;
+}
+
+.rte-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* =====================================
+   SELECT
+===================================== */
+
+.rte-select {
+  height: 34px;
+  max-width: 180px;
+  padding: 0 9px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  outline: none;
+  background: #ffffff;
+  color: #374151;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.rte-select:focus {
+  border-color: #8b5cf6;
+}
+
+.rte-size-select {
+  min-width: 105px;
+}
+
+/* =====================================
+   COLOR PICKER
+===================================== */
+
+.rte-color-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 34px;
+  padding: 4px 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #374151;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.rte-color-control input {
+  width: 25px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* =====================================
+   EDITOR CONTENT
+===================================== */
+
+.rich-editor .tiptap {
+  min-height: 180px;
+  padding: 14px 16px;
+  outline: none;
+  color: #1f2937;
+  font-size: 15px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.rich-editor .tiptap:focus {
+  outline: none;
+}
+
+.rich-editor .tiptap p {
+  margin: 0 0 10px;
+}
+
+.rich-editor .tiptap h1 {
+  margin: 16px 0 10px;
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.rich-editor .tiptap h2 {
+  margin: 14px 0 8px;
+  font-size: 23px;
+  font-weight: 700;
+}
+
+.rich-editor .tiptap h3 {
+  margin: 12px 0 8px;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.rich-editor .tiptap ul {
+  padding-left: 25px;
+  list-style: disc;
+}
+
+.rich-editor .tiptap ol {
+  padding-left: 25px;
+  list-style: decimal;
+}
+
+.rich-editor .tiptap li {
+  margin: 4px 0;
+}
+
+.rich-editor .tiptap a {
+  color: #4f46e5;
+  text-decoration: underline;
+}
+
+/* =====================================
+   TABLE
+===================================== */
+
+.rich-editor .tiptap table {
+  width: 100%;
+  margin: 12px 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+  overflow: hidden;
+}
+
+.rich-editor .tiptap th,
+.rich-editor .tiptap td {
+  min-width: 80px;
+  padding: 9px;
+  border: 1px solid #d1d5db;
+  text-align: left;
+  vertical-align: top;
+}
+
+.rich-editor .tiptap th {
+  background: #f3f4f6;
+  font-weight: 600;
+}
+
+.rich-editor .tiptap .selectedCell {
+  background: #ede9fe;
+}
+
+/* =====================================
+   TABLE RESIZE
+===================================== */
+
+.rich-editor .tiptap .column-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  bottom: -2px;
+  width: 4px;
+  background: #8b5cf6;
+  pointer-events: none;
+}
+
+.rich-editor .tiptap .tableWrapper {
+  overflow-x: auto;
+}
+
+/* =====================================
+   FOOTER
+===================================== */
+
+.rte-footer {
+  padding: 8px 14px;
+  border-top: 1px solid #eeeeee;
+  background: #fafafa;
+  color: #9ca3af;
+  font-size: 12px;
+}
+
+/* =====================================
+   MOBILE RESPONSIVE
+===================================== */
+
+@media (max-width: 640px) {
+  .rte-toolbar {
+    gap: 4px;
+    padding: 7px;
+  }
+
+  .rte-button {
+    min-width: 30px;
+    min-height: 32px;
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+
+  .rte-select {
+    max-width: 145px;
+    font-size: 12px;
+  }
+
+  .rich-editor .tiptap {
+    min-height: 150px;
+    padding: 12px;
+    font-size: 14px;
+  }
+
+  .rich-editor .tiptap h1 {
+    font-size: 24px;
+  }
+
+  .rich-editor .tiptap h2 {
+    font-size: 20px;
+  }
+}

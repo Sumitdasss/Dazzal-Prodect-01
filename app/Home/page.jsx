@@ -4,14 +4,16 @@
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Pagination, Autoplay } from "swiper/modules";
 import Infinity from "../Componant/Layout/InfoBar";
-import Catagori from "../Componant/Layout/Catagori"
+import CategoriesPage from "../Componant/Layout/Catagori"
 import FlashSale from "../Componant//Layout/Product"
 import BestProduct from "../Componant/Layout/BestProduct"
-import ProductPage from "../Componant/Layout/Animation"
+import AddProductPage from "../Componant/Layout/addproduct"
+import CategoryManagement from "../Componant/Layout/Animation"
 import {Banner} from "../Componant/Layout/Bannner"
 import "swiper/css";
 import "swiper/css/navigation";
 import "swiper/css/pagination";
+
 
 const slides = [
   "https://dazzle.com.bd/_next/image?url=https%3A%2F%2Fdazzle.sgp1.cdn.digitaloceanspaces.com%2F110996%2Fxiaomi-17t-(1).jpg&w=1920&q=75",
@@ -124,10 +126,12 @@ const Page = () => {
       </div>
 
       <Infinity />
-      <Catagori/>
+      <CategoriesPage/>
       <FlashSale/>
       <BestProduct/>
       <Banner/>
+      <CategoryManagement/>
+      <AddProductPage/>
 
 
     </div>

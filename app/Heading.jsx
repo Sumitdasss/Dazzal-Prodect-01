@@ -1,3 +1,5 @@
+/* eslint-disable react-hooks/set-state-in-effect */
+
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -5,8 +7,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Urbanist } from "next/font/google";
 import { useTheme } from "next-themes";
+
 import {
   LuChevronDown,
+  LuChevronRight,
   LuMapPin,
   LuMenu,
   LuMoon,
@@ -17,117 +21,598 @@ import {
   LuUserRound,
   LuX,
 } from "react-icons/lu";
-import { categories, products } from "../Data/Data";
+
 import useStore from "./Componant/Layout/Store/store";
 
 const urbanist = Urbanist({ subsets: ["latin"] });
 
-const NAV_CATEGORIES = [
-  { label: "Phones", value: "Phones" },
-  { label: "Tablet", value: "TABLET" },
-  { label: "Laptop", value: "LAPTOP" },
-  { label: "Smart Watch", value: "SMART WATCH" },
-  { label: "Gadget", value: "GADGETS" },
-  { label: "Accessories", value: "ACCESSORIES" },
-  { label: "Sounds", value: "SOUNDS" },
-  { label: "Smart TV", value: "SMART TV" },
-  { label: "Home Appliance", value: "HOME APPLIANCE" },
-  { label: "Monitor", value: "MONITOR" },
-];
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+
+const API_ORIGIN = API_URL.replace(/\/api\/?$/, "").replace(/\/+$/, "");
+
+const TREE_CACHE_DURATION = 5 * 60 * 1000;
+
+// Search: wait this long after the last keystroke before calling the API
+const SEARCH_DEBOUNCE_MS = 400;
+const SEARCH_LIMIT = 24;
 
 const NAV_LINKS = [
-  { label: "Brand", href: "/Shop" },
+  { label: "Brand", href: "/brands" },
   { label: "Online Exclusive", href: "#online-exclusive" },
   { label: "Offer", href: "#offer", active: true },
   { label: "Pre-Order", href: "#pre-order" },
 ];
 
-const shopUrl = (category, brand) =>
-  `/Shop?category=${encodeURIComponent(category)}` +
-  (brand ? `&brand=${encodeURIComponent(brand)}` : "");
+/* =========================================
+   CATEGORY HELPERS
+========================================= */
 
-const getBrandsByCategory = (category) => [
-  ...new Set(
-    products
-      .filter((p) => p.category?.toLowerCase() === category.toLowerCase())
-      .map((p) => p.brand)
-      .filter(Boolean),
-  ),
-];
+const getId = (item) =>
+  String(item?._id || item?.id || "");
 
-const normalize = (str) => (str || "").toLowerCase().replace(/\s+/g, "");
+const getSubCategories = (item) =>
+  Array.isArray(item?.subCategories) ? item.subCategories : [];
+
+const getChildCategories = (item) =>
+  Array.isArray(item?.childCategories) ? item.childCategories : [];
+
+const getSubChildCategories = (item) =>
+  Array.isArray(item?.subChildCategories)
+    ? item.subChildCategories
+    : [];
+
+const getCategoryImage = (category) => {
+  if (typeof category?.image === "string") {
+    return category.image;
+  }
+
+  return (
+    category?.image?.url ||
+    category?.categoryImage?.url ||
+    category?.thumbnail?.url ||
+    ""
+  );
+};
+
+const normalize = (str) =>
+  String(str || "").toLowerCase().replace(/\s+/g, "");
+
+const getCategoryTree = (data) => {
+  if (Array.isArray(data?.categories)) return data.categories;
+  if (Array.isArray(data?.data?.categories)) return data.data.categories;
+  if (Array.isArray(data?.data)) return data.data;
+  if (Array.isArray(data)) return data;
+  return [];
+};
+
+const shopUrl = ({
+  category,
+  sub,
+  child,
+  subchild,
+  brand,
+} = {}) => {
+  const segments = [
+    category,
+    sub,
+    child,
+    subchild,
+    brand,
+  ].filter(Boolean);
+
+  return segments.length
+    ? `/categories/${segments.map(encodeURIComponent).join("/")}`
+    : "/categories";
+};
+
+const brandUrl = (brand, mainCategory) => {
+  if (!brand?.slug || !mainCategory?.slug) return "/";
+
+  return `/brands/${mainCategory.slug}/${brand.slug}`;
+};
+
+/* =========================================
+   CATEGORY CACHE
+========================================= */
+
+let treeCache = null;
+let treeCacheTime = 0;
+
+// Returns the category tree (cached for 5 minutes)
+const fetchCategoryTree = async (signal) => {
+  if (
+    Array.isArray(treeCache) &&
+    Date.now() - treeCacheTime < TREE_CACHE_DURATION
+  ) {
+    return treeCache;
+  }
+
+  const baseURL = API_URL.replace(/\/+$/, "");
+
+  const response = await fetch(`${baseURL}/category/tree`, {
+    method: "GET",
+    headers: { Accept: "application/json" },
+    signal,
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error(`Category request failed: ${response.status}`);
+  }
+
+  const data = await response.json();
+
+  if (!data?.success) {
+    throw new Error(data?.message || "Category loading failed");
+  }
+
+  const categories = getCategoryTree(data);
+
+  treeCache = categories;
+  treeCacheTime = Date.now();
+
+  return categories;
+};
+
+/* =========================================
+   SEARCH HELPERS
+========================================= */
+
+const resolveImage = (image) => {
+  const url =
+    typeof image === "string"
+      ? image
+      : image?.url || image?.secure_url || image?.src || "";
+
+  if (!url) return "/images/placeholder.png";
+  if (/^https?:\/\//i.test(url)) return url;
+
+  return `${API_ORIGIN}${url.startsWith("/") ? "" : "/"}${url}`;
+};
+
+// Backend product -> shape used by the search dropdown
+const normalizeSearchProduct = (product, categoryNames) => {
+  const price = Number(product?.price) || 0;
+  const discountPrice = Number(product?.discountPrice);
+  const sell =
+    discountPrice > 0 && discountPrice < price ? discountPrice : price;
+
+  const categoryId = String(
+    product?.category?._id || product?.category || ""
+  );
+
+  return {
+    id: String(product?._id || ""),
+    slug: product?.slug || "",
+    name: product?.name || "",
+    brand: product?.brand || "",
+    category: categoryNames.get(categoryId) || "Other",
+    price: sell,
+    oldPrice: sell < price ? price : 0,
+    img: resolveImage(
+      Array.isArray(product?.images) ? product.images[0] : product?.image
+    ),
+  };
+};
+
+/* =========================================
+   MOBILE CATEGORY ITEM
+   SUB -> CHILD -> SUBCHILD
+========================================= */
+
+function MobileCategoryItem({
+  item,
+  level = 1,
+  path = {},
+  onNavigate,
+}) {
+  const [open, setOpen] = useState(false);
+
+  const children =
+    level === 1
+      ? getChildCategories(item)
+      : level === 2
+        ? getSubChildCategories(item)
+        : [];
+
+  const href = shopUrl(path);
+
+  const textClass =
+    level === 1
+      ? "font-semibold text-gray-800"
+      : level === 2
+        ? "font-medium text-gray-700"
+        : "font-normal text-gray-600";
+
+  return (
+    <div className="border-b border-gray-100 last:border-0">
+      <div className="flex items-center gap-2">
+        <Link
+          href={href}
+          onClick={onNavigate}
+          className={`min-w-0 flex-1 py-3 pl-3 text-sm ${textClass}`}
+        >
+          {item.name}
+        </Link>
+
+        {children.length > 0 && (
+          <button
+            type="button"
+            aria-label={`Toggle ${item.name}`}
+            aria-expanded={open}
+            onClick={() => setOpen((prev) => !prev)}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-lg hover:bg-gray-100"
+          >
+            <LuChevronDown
+              size={17}
+              className={`transition-transform ${
+                open ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+        )}
+      </div>
+
+      {open && children.length > 0 && (
+        <div className="mb-2 ml-3 border-l-2 border-[#d4aa7a] pl-2">
+          {children.map((child) => {
+            const nextPath = {
+              ...path,
+              ...(level === 1 && { child: child.slug }),
+              ...(level === 2 && { subchild: child.slug }),
+            };
+
+            return (
+              <MobileCategoryItem
+                key={getId(child) || child.slug}
+                item={child}
+                level={level + 1}
+                path={nextPath}
+                onNavigate={onNavigate}
+              />
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* =========================================
+   DESKTOP NAV DROPDOWN ITEM
+========================================= */
+
+function DesktopDropdownItem({
+  item,
+  level = 1,
+  path = {},
+  onNavigate,
+}) {
+  const [open, setOpen] = useState(false);
+
+  const children =
+    level === 1
+      ? getChildCategories(item)
+      : level === 2
+        ? getSubChildCategories(item)
+        : [];
+
+  const nextPath = {
+    ...path,
+    ...(level === 1 && { child: item.slug }),
+    ...(level === 2 && { subchild: item.slug }),
+  };
+
+  return (
+    <div className="border-b border-gray-100 last:border-0">
+      <div className="flex items-center gap-2">
+        <Link
+          href={shopUrl(path)}
+          onClick={onNavigate}
+          className={`min-w-0 flex-1 py-2.5 text-sm transition hover:text-[#b07d3c] ${
+            level === 1
+              ? "font-semibold text-gray-800"
+              : level === 2
+                ? "font-medium text-gray-700"
+                : "text-gray-500"
+          }`}
+        >
+          {item.name}
+        </Link>
+
+        {children.length > 0 && (
+          <button
+            type="button"
+            aria-label={`Toggle ${item.name}`}
+            aria-expanded={open}
+            onClick={() => setOpen((prev) => !prev)}
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-md hover:bg-gray-100"
+          >
+            <LuChevronDown
+              size={15}
+              className={`transition-transform ${
+                open ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+        )}
+      </div>
+
+      {open && children.length > 0 && (
+        <div className="mb-2 ml-3 border-l border-[#d4aa7a] pl-3">
+          {children.map((child) => (
+            <DesktopDropdownItem
+              key={getId(child) || child.slug}
+              item={child}
+              level={level + 1}
+              path={nextPath}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* =========================================
+   MAIN HEADER
+========================================= */
 
 const Heading = () => {
   const router = useRouter();
+
   const cart = useStore((state) => state.cart);
   const user = useStore((state) => state.user);
+
   const totalItems = cart?.length || 0;
 
   const { resolvedTheme, setTheme } = useTheme();
+
   const [mounted, setMounted] = useState(false);
+  const [tree, setTree] = useState(treeCache || []);
+  const [treeLoading, setTreeLoading] = useState(!treeCache);
+  const [treeError, setTreeError] = useState(false);
+
+  const [activeId, setActiveId] = useState(null);
+  const [openNavId, setOpenNavId] = useState(null);
 
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [mobileCategory, setMobileCategory] = useState(null);
   const [exploreOpen, setExploreOpen] = useState(false);
-  const [activeCategory, setActiveCategory] = useState(categories[0]);
+
+  // NEW: Mobile Main Category dropdown state
+  const [openMobileCategory, setOpenMobileCategory] = useState(null);
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [isFocused, setIsFocused] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("");
 
+  const [searchProducts, setSearchProducts] = useState([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState(false);
+
+  /* =========================================
+     MOUNT + OUTSIDE CLICK
+  ========================================= */
+
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
 
     const handleClickOutside = (e) => {
-      if (!e.target.closest("[data-explore]")) setExploreOpen(false);
-      if (!e.target.closest("[data-search]")) setIsFocused(false);
+      if (!e.target.closest("[data-explore]")) {
+        setExploreOpen(false);
+      }
+
+      if (!e.target.closest("[data-search]")) {
+        setIsFocused(false);
+      }
+
+      if (!e.target.closest("[data-category-nav]")) {
+        setOpenNavId(null);
+      }
     };
+
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
   }, []);
 
+  /* =========================================
+     FETCH CATEGORY TREE
+  ========================================= */
+
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(search), 300);
-    return () => clearTimeout(t);
+    const controller = new AbortController();
+
+    const loadTree = async () => {
+      try {
+        setTreeLoading(!treeCache);
+        setTreeError(false);
+
+        const categories = await fetchCategoryTree(controller.signal);
+
+        setTree(categories);
+        setActiveId(categories.length ? getId(categories[0]) : null);
+      } catch (error) {
+        if (error.name === "AbortError") return;
+
+        console.error("Category tree error:", error);
+        setTreeError(true);
+      } finally {
+        if (!controller.signal.aborted) {
+          setTreeLoading(false);
+        }
+      }
+    };
+
+    loadTree();
+
+    return () => controller.abort();
+  }, []);
+
+  /* =========================================
+     SEARCH DEBOUNCE
+  ========================================= */
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => clearTimeout(timer);
   }, [search]);
 
-  const searchResults = useMemo(() => {
-    const words = debouncedSearch.trim().split(/\s+/).map(normalize);
-    if (!words[0]) return [];
-    return products.filter((p) => {
-      const text = normalize(`${p.name} ${p.brand} ${p.category}`);
-      return words.every((word) => text.includes(word));
-    });
+  /* =========================================
+     SEARCH API (runs after debounce)
+  ========================================= */
+
+  useEffect(() => {
+    const query = debouncedSearch.trim();
+
+    if (!query) {
+      setSearchProducts([]);
+      setSearchLoading(false);
+      setSearchError(false);
+      return;
+    }
+
+    const controller = new AbortController();
+
+    const runSearch = async () => {
+      setSearchLoading(true);
+      setSearchError(false);
+
+      try {
+        const baseURL = API_URL.replace(/\/+$/, "");
+        const url = `${baseURL}/products/search?search=${encodeURIComponent(
+          query
+        )}&limit=${SEARCH_LIMIT}`;
+
+        // Products and category names are requested at the same time
+        const [searchData, categories] = await Promise.all([
+          fetch(url, {
+            method: "GET",
+            headers: { Accept: "application/json" },
+            signal: controller.signal,
+          }).then((response) => {
+            if (!response.ok) {
+              throw new Error(`Search request failed: ${response.status}`);
+            }
+            return response.json();
+          }),
+
+          // The category list is only used to label results,
+          // so a failure here must not break the search
+          fetchCategoryTree(controller.signal).catch((error) => {
+            if (error.name === "AbortError") throw error;
+            return treeCache || [];
+          }),
+        ]);
+
+        const categoryNames = new Map(
+          categories.map((category) => [getId(category), category.name])
+        );
+
+        const list = Array.isArray(searchData?.products)
+          ? searchData.products
+          : [];
+
+        setSearchProducts(
+          list.map((product) =>
+            normalizeSearchProduct(product, categoryNames)
+          )
+        );
+      } catch (error) {
+        if (error.name === "AbortError") return;
+
+        console.error("Search error:", error);
+        setSearchProducts([]);
+        setSearchError(true);
+      } finally {
+        if (!controller.signal.aborted) {
+          setSearchLoading(false);
+        }
+      }
+    };
+
+    runSearch();
+
+    // A new keystroke cancels the request that is still running
+    return () => controller.abort();
   }, [debouncedSearch]);
 
+  /* =========================================
+     CATEGORY DATA
+  ========================================= */
+
+  const navItems = tree;
+
+  const activeCategory =
+    tree.find((category) => getId(category) === String(activeId)) ||
+    tree[0] ||
+    null;
+
+  /* =========================================
+     SEARCH RESULTS
+  ========================================= */
+
+  const searchResults = searchProducts;
+
   const resultCategories = [
-    ...new Set(searchResults.map((p) => p.category).filter(Boolean)),
+    ...new Set(
+      searchResults.map((product) => product.category).filter(Boolean)
+    ),
   ];
+
   const displayedProducts = resultCategories.includes(selectedCategory)
-    ? searchResults.filter((p) => p.category === selectedCategory)
+    ? searchResults.filter(
+        (product) => product.category === selectedCategory
+      )
     : searchResults;
+
+  // True while the user is still typing or the request is running
+  const isSearching =
+    searchLoading || search.trim() !== debouncedSearch.trim();
+
+  /* =========================================
+     SEARCH SUBMIT
+  ========================================= */
 
   const submitSearch = (e) => {
     e.preventDefault();
-    const q = search.trim();
-    if (!q) return;
+
+    const query = search.trim();
+
+    if (!query) return;
+
     setIsFocused(false);
-    router.push(`/Shop?search=${encodeURIComponent(q)}`);
+    router.push(`/Shop?search=${encodeURIComponent(query)}`);
   };
 
   const isDark = mounted && resolvedTheme === "dark";
+
+  /* =========================================
+     THEME BUTTON
+  ========================================= */
+
   const themeButton = (className) => (
     <button
       type="button"
       onClick={() => setTheme(isDark ? "light" : "dark")}
       aria-label="Toggle theme"
-      className={`grid place-items-center rounded-[10px] bg-[#6b5f50]/80 hover:bg-[#7d6e5b] text-[#facc15] transition-colors ${className}`}
+      className={`grid place-items-center rounded-[10px] bg-[#6b5f50]/80 text-[#facc15] transition-colors hover:bg-[#7d6e5b] ${className}`}
     >
       {isDark ? <LuMoon size={18} /> : <LuSun size={18} />}
     </button>
   );
+
+  /* =========================================
+     SEARCH COMPONENT
+  ========================================= */
 
   const renderSearch = () => (
     <div data-search className="relative w-full">
@@ -136,23 +621,28 @@ const Heading = () => {
           size={20}
           className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"
         />
+
         <input
           type="text"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setSelectedCategory("");
+          }}
           onFocus={() => setIsFocused(true)}
           placeholder="Search for the item"
-          className="w-full h-11 xl:h-[54px] rounded-[10px] bg-white pl-[45px] pr-4 text-base text-gray-800 placeholder:text-gray-400 outline-none"
+          className="h-11 w-full rounded-[10px] bg-white pl-[45px] pr-4 text-base text-gray-800 outline-none placeholder:text-gray-400 xl:h-[54px]"
         />
       </form>
 
       {isFocused && (
-        <div className="absolute top-full right-0 mt-2 w-full xl:w-[800px] z-50 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-2xl">
+        <div className="absolute right-0 top-full z-50 mt-2 w-full overflow-hidden rounded-2xl border border-gray-100 bg-white text-gray-800 shadow-2xl xl:w-[800px]">
           {!search.trim() ? (
             <>
-              <h3 className="border-b border-gray-100 px-4 py-3 text-sm font-bold text-gray-800">
+              <h3 className="border-b border-gray-100 px-4 py-3 text-sm font-bold">
                 Recommended For You
               </h3>
+
               <p className="grid min-h-[160px] place-items-center p-8 text-center text-gray-400">
                 Your search history is empty!
               </p>
@@ -160,15 +650,17 @@ const Heading = () => {
           ) : (
             <>
               <div className="flex items-center justify-between border-b bg-gray-50 px-4 py-3">
-                <span className="text-sm font-semibold text-gray-700">
+                <span className="text-sm font-semibold">
                   {resultCategories.includes(selectedCategory)
                     ? selectedCategory
                     : "All Categories"}
                 </span>
+
                 <span className="text-xs text-gray-500">
                   {displayedProducts.length} items
                 </span>
               </div>
+
               <div className="flex h-[420px] flex-col md:flex-row">
                 <div className="flex w-full shrink-0 overflow-x-auto border-b bg-gray-50/50 md:w-[200px] md:flex-col md:overflow-y-auto md:border-b-0 md:border-r">
                   {["", ...resultCategories].map((category) => (
@@ -176,7 +668,7 @@ const Heading = () => {
                       type="button"
                       key={category || "__all"}
                       onClick={() => setSelectedCategory(category)}
-                      className={`shrink-0 whitespace-nowrap px-4 py-2.5 text-left text-sm transition md:whitespace-normal ${
+                      className={`shrink-0 whitespace-nowrap px-4 py-2.5 text-left text-sm ${
                         (resultCategories.includes(selectedCategory)
                           ? selectedCategory
                           : "") === category
@@ -188,39 +680,54 @@ const Heading = () => {
                     </button>
                   ))}
                 </div>
+
                 <div className="flex-1 overflow-y-auto p-3">
                   {displayedProducts.length ? (
                     <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                       {displayedProducts.slice(0, 9).map((product) => (
                         <Link
                           key={product.id}
-                          href={`/DetailPage/${product.id}`}
+                          href={`/products/${product.slug || product.id}`}
                           onClick={() => {
                             setSearch("");
                             setIsFocused(false);
                           }}
                           className="flex flex-col rounded-xl border border-gray-100 p-2 transition hover:shadow-md"
                         >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={product.img}
                             alt={product.name}
                             className="h-24 w-full object-contain"
                           />
+
                           <p className="mt-2 line-clamp-2 flex-1 text-xs text-gray-700">
                             {product.name}
                           </p>
-                          <p className="mt-1 text-sm font-semibold text-[#BA8E55]">
-                            ৳ {product.price?.toLocaleString()}
+
+                          <p className="mt-1 flex items-baseline gap-1.5 text-sm font-semibold text-[#BA8E55]">
+                            ৳ {product.price.toLocaleString("en-IN")}
+                            {product.oldPrice > 0 && (
+                              <span className="text-[10px] font-normal text-gray-400 line-through">
+                                ৳ {product.oldPrice.toLocaleString("en-IN")}
+                              </span>
+                            )}
                           </p>
                         </Link>
                       ))}
                     </div>
                   ) : (
-                    <p className="py-10 text-center text-sm text-gray-400">
-                      {search === debouncedSearch
-                        ? "No products found."
-                        : "Searching..."}
+                    <p
+                      className={`py-10 text-center text-sm ${
+                        searchError && !isSearching
+                          ? "text-red-500"
+                          : "text-gray-400"
+                      }`}
+                    >
+                      {isSearching
+                        ? "Searching..."
+                        : searchError
+                          ? "Search failed. Please try again."
+                          : "No products found."}
                     </p>
                   )}
                 </div>
@@ -232,8 +739,16 @@ const Heading = () => {
     </div>
   );
 
+  /* =========================================
+     COMMON ICON BUTTON
+  ========================================= */
+
   const iconBtn =
-    "relative grid place-items-center rounded-[10px] bg-white text-gray-800 hover:bg-[#f3eadf] transition-colors shrink-0";
+    "relative grid shrink-0 place-items-center rounded-[10px] bg-white text-gray-800 transition-colors hover:bg-[#f3eadf]";
+
+  /* =========================================
+     ACCOUNT BUTTON
+  ========================================= */
 
   const accountButton = (size) => (
     <Link
@@ -243,7 +758,6 @@ const Heading = () => {
       className={`${iconBtn} ${size}`}
     >
       {user?.image ? (
-        // eslint-disable-next-line @next/next/no-img-element
         <img
           src={user.image}
           alt={user.name || "Profile"}
@@ -255,9 +769,18 @@ const Heading = () => {
     </Link>
   );
 
+  /* =========================================
+     CART BUTTON
+  ========================================= */
+
   const cartButton = (size) => (
-    <Link href="/Cart" aria-label="Cart" className={`${iconBtn} ${size}`}>
+    <Link
+      href="/Cart"
+      aria-label="Cart"
+      className={`${iconBtn} ${size}`}
+    >
       <LuShoppingBasket size={23} strokeWidth={1.7} />
+
       {totalItems > 0 && (
         <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
           {totalItems}
@@ -266,36 +789,207 @@ const Heading = () => {
     </Link>
   );
 
+  /* =========================================
+     DESKTOP NAV ITEM
+  ========================================= */
+
+  const renderNavItem = (main) => {
+    const id = getId(main);
+    const isOpen = String(openNavId) === id;
+    const subCategories = getSubCategories(main);
+
+    return (
+      <li
+        key={id || main.slug}
+        className="relative flex h-full shrink-0 items-center"
+        onMouseEnter={() => setOpenNavId(id)}
+        onMouseLeave={() => setOpenNavId(null)}
+      >
+        <div className="flex h-full items-center">
+          <Link
+            href={`/categories/${main.slug}`}
+            className="flex h-full items-center whitespace-nowrap text-[11.5px] font-bold transition-colors hover:text-[#b07d3c] 2xl:text-sm"
+          >
+            {main.name}
+          </Link>
+
+          {subCategories.length > 0 && (
+            <button
+              type="button"
+              aria-label={`Open ${main.name} categories`}
+              aria-expanded={isOpen}
+              onClick={() => setOpenNavId(isOpen ? null : id)}
+              className="grid h-8 w-6 place-items-center rounded-md hover:bg-gray-100"
+            >
+              <LuChevronDown
+                size={14}
+                className={`transition-transform ${
+                  isOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+          )}
+        </div>
+
+        {isOpen && subCategories.length > 0 && (
+          <div
+            className="absolute left-0 top-full z-[60] w-[310px] max-h-[480px] overflow-y-auto rounded-xl border border-gray-100 bg-white p-4 text-gray-800 shadow-2xl"
+            onMouseEnter={() => setOpenNavId(id)}
+          >
+            <div className="mb-3 flex items-center justify-between border-b border-gray-100 pb-3">
+              <Link
+                href={`/categories/${main.slug}`}
+                onClick={() => setOpenNavId(null)}
+                className="text-sm font-bold text-gray-900 hover:text-[#b07d3c]"
+              >
+                {main.name}
+              </Link>
+
+              <Link
+                href={`/categories/${main.slug}`}
+                onClick={() => setOpenNavId(null)}
+                className="text-xs font-semibold text-[#b07d3c] hover:underline"
+              >
+                View All
+              </Link>
+            </div>
+
+            {subCategories.map((sub) => (
+              <DesktopDropdownItem
+                key={getId(sub) || sub.slug}
+                item={sub}
+                level={1}
+                path={{
+                  category: main.slug,
+                  sub: sub.slug,
+                }}
+                onNavigate={() => setOpenNavId(null)}
+              />
+            ))}
+          </div>
+        )}
+      </li>
+    );
+  };
+
+  /* =========================================
+     EXPLORE BRANDS
+  ========================================= */
+
+  const renderExploreContent = () => {
+    if (!activeCategory) {
+      return (
+        <p className="text-sm text-gray-400">
+          No categories available.
+        </p>
+      );
+    }
+
+    const brands = Array.isArray(activeCategory.brands)
+      ? activeCategory.brands
+      : [];
+
+    return (
+      <div>
+        <div className="mb-6 flex items-center justify-between">
+          <div>
+            <h3 className="text-lg font-bold text-gray-900">
+              Explore Brands
+            </h3>
+
+            <p className="mt-1 text-xs text-gray-500">
+              {activeCategory.name} — Choose your favorite brand
+            </p>
+          </div>
+
+          <span className="text-xs text-gray-400">
+            {brands.length} Brands
+          </span>
+        </div>
+
+        {brands.length > 0 ? (
+          <div className="grid grid-cols-3 gap-4 sm:grid-cols-4 lg:grid-cols-5">
+            {brands.map((brand) => (
+              <Link
+                key={getId(brand) || brand.slug}
+                href={brandUrl(brand, activeCategory)}
+                onClick={() => setExploreOpen(false)}
+                title={brand.name}
+                className="group flex aspect-square flex-col items-center justify-center rounded-2xl border border-gray-100 bg-white p-5 transition-all duration-300 hover:-translate-y-1 hover:border-[#b07d3c] hover:shadow-lg"
+              >
+                {brand.brandImage?.url ? (
+                  <img
+                    src={brand.brandImage.url}
+                    alt={brand.name}
+                    loading="lazy"
+                    className="h-3/4 w-full object-contain transition-transform duration-300 group-hover:scale-110"
+                  />
+                ) : (
+                  <span className="grid h-3/4 w-full place-items-center text-3xl font-bold text-gray-300">
+                    {brand.name?.charAt(0)?.toUpperCase()}
+                  </span>
+                )}
+
+                <span className="mt-2 text-center text-sm font-semibold text-gray-700 group-hover:text-[#b07d3c]">
+                  {brand.name}
+                </span>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="grid min-h-[180px] place-items-center rounded-xl border border-dashed border-gray-200">
+            <p className="text-sm text-gray-400">
+              No brands available in this category.
+            </p>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  /* =========================================
+     MAIN RETURN
+  ========================================= */
+
   return (
     <header
       className={`${urbanist.className} relative z-40 w-full rounded-b-[20px] bg-[linear-gradient(to_bottom,#5d5953_0%,#3a3735_30%,#1b1a1a_58%,#0a0a0a_78%)] text-white`}
     >
-      {/* ================= DESKTOP ================= */}
-      <div className="hidden xl:block px-4 pb-[10px]">
-        {/* Top bar */}
+      {/* DESKTOP HEADER */}
+
+      <div className="hidden px-4 pb-[10px] xl:block">
         <div className="mx-auto flex h-[34px] max-w-[1420px] items-center justify-between rounded-b-[10px] bg-white px-12 text-xs font-medium text-gray-800">
           <div className="flex items-center gap-6">
             <Link href="#blogs">
               New <span className="text-[#b07d3c]">Blogs</span>
             </Link>
+
             <Link href="#emi-policy">
               EMI <span className="text-[#b07d3c]">Policy</span>
             </Link>
           </div>
+
           <div className="flex items-center gap-6">
-            <a href="tel:09638001122" className="flex items-center gap-2 hover:text-[#b07d3c]">
-              <LuPhone size={16} /> 09638001122
+            <a
+              href="tel:09638001122"
+              className="flex items-center gap-2 hover:text-[#b07d3c]"
+            >
+              <LuPhone size={16} />
+              09638001122
             </a>
-            <Link href="#store-location" className="flex items-center gap-2 hover:text-[#b07d3c]">
-              <LuMapPin size={17} /> Store locations
+
+            <Link
+              href="#store-location"
+              className="flex items-center gap-2 hover:text-[#b07d3c]"
+            >
+              <LuMapPin size={17} />
+              Store locations
             </Link>
           </div>
         </div>
 
-        {/* Main row */}
         <div className="mx-auto flex h-[87px] max-w-[1328px] items-center">
           <Link href="/" className="shrink-0">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="https://dazzle.com.bd/brandlogo/logo.svg"
               alt="dazzle"
@@ -303,12 +997,12 @@ const Heading = () => {
             />
           </Link>
 
-          <nav className="ml-7 2xl:ml-[28px] flex items-center gap-1 2xl:gap-3 text-[13px] 2xl:text-sm font-medium">
+          <nav className="ml-7 flex items-center gap-1 text-[13px] font-medium 2xl:ml-[28px] 2xl:gap-3 2xl:text-sm">
             {NAV_LINKS.map((link) => (
               <Link
                 key={link.label}
                 href={link.href}
-                className={`flex h-[31px] items-center whitespace-nowrap rounded-lg border px-2.5 2xl:px-[12px] transition-colors ${
+                className={`flex h-[31px] items-center whitespace-nowrap rounded-lg border px-2.5 transition-colors 2xl:px-[12px] ${
                   link.active
                     ? "border-[#c9a46e] bg-gradient-to-b from-[#7a653d] to-[#5c4a2b]"
                     : "border-transparent text-gray-100 hover:text-[#d4aa7a]"
@@ -319,125 +1013,162 @@ const Heading = () => {
             ))}
           </nav>
 
-          <div className="ml-4 2xl:ml-6 min-w-0 flex-1">{renderSearch()}</div>
+          <div className="ml-4 min-w-0 flex-1 2xl:ml-6">
+            {renderSearch()}
+          </div>
 
           <div className="ml-6 flex items-center gap-3">
             {accountButton("h-[54px] w-[54px]")}
             {cartButton("h-[54px] w-[54px]")}
           </div>
-          {themeButton("ml-6 2xl:ml-[58px] h-[54px] w-[54px] shrink-0")}
+
+          {themeButton("ml-6 h-[54px] w-[54px] shrink-0 2xl:ml-[58px]")}
         </div>
 
-        {/* Divider */}
         <div className="h-px w-full bg-white/[0.06]" />
 
-        {/* Category row */}
+        {/* CATEGORY NAVIGATION */}
+
         <div className="mx-auto flex max-w-[1328px] items-center pt-[10px]">
           <div data-explore className="relative shrink-0">
             <button
               type="button"
-              onClick={() => setExploreOpen((v) => !v)}
+              onClick={() => {
+                setExploreOpen((value) => !value);
+                setOpenNavId(null);
+              }}
               aria-expanded={exploreOpen}
-              className="flex h-[46px] w-[120px] 2xl:w-[138px] items-center justify-center gap-1.5 2xl:gap-2.5 rounded-lg bg-[#d4aa7a] text-[11px] 2xl:text-xs font-bold tracking-wide text-[#161616] hover:bg-[#c99c69] transition-colors"
+              className="flex h-[46px] w-[120px] items-center justify-center gap-1.5 rounded-lg bg-[#d4aa7a] text-[11px] font-bold tracking-wide text-[#161616] hover:bg-[#c99c69] 2xl:w-[138px] 2xl:gap-2.5 2xl:text-xs"
             >
               EXPLORE ALL
+
               <LuChevronDown
                 size={15}
-                className={`transition-transform ${exploreOpen ? "rotate-180" : ""}`}
+                className={`transition-transform ${
+                  exploreOpen ? "rotate-180" : ""
+                }`}
               />
             </button>
 
             {exploreOpen && (
-              <div className="absolute left-0 top-full z-50 mt-2 flex h-[500px] w-[700px] overflow-hidden rounded-xl bg-white text-gray-800 shadow-2xl">
-                <div className="w-52 overflow-y-auto border-r bg-gray-50">
-                  {categories.map((cat) => (
-                    <button
-                      type="button"
-                      key={cat.name}
-                      onMouseEnter={() => setActiveCategory(cat)}
-                      onClick={() => setActiveCategory(cat)}
-                      className={`block w-full px-4 py-3 text-left transition-colors ${
-                        activeCategory?.name === cat.name
-                          ? "bg-[#f3e6d4] font-semibold"
-                          : "hover:bg-gray-100"
-                      }`}
-                    >
-                      {cat.name}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex-1 overflow-y-auto p-6">
-                  <h3 className="mb-6 text-lg font-semibold">Popular Brands</h3>
-                  <div className="grid grid-cols-3 gap-6">
-                    {activeCategory?.sub?.map((brand) => (
-                      <Link
-                        key={brand.name}
-                        href={shopUrl(activeCategory.name, brand.name)}
-                        onClick={() => setExploreOpen(false)}
-                        className="flex flex-col items-center justify-center rounded-lg p-3 transition hover:bg-gray-50"
+              <div className="absolute left-0 top-full z-50 mt-2 flex h-[520px] w-[900px] overflow-hidden rounded-xl border border-gray-100 bg-white text-gray-800 shadow-2xl">
+                <div className="w-[225px] shrink-0 overflow-y-auto border-r bg-gray-50">
+                  {treeLoading ? (
+                    <p className="p-5 text-sm text-gray-400">
+                      Loading categories...
+                    </p>
+                  ) : treeError ? (
+                    <p className="p-5 text-sm text-red-500">
+                      Categories could not be loaded.
+                    </p>
+                  ) : tree.length === 0 ? (
+                    <p className="p-5 text-sm text-gray-400">
+                      No categories available.
+                    </p>
+                  ) : (
+                    tree.map((category) => (
+                      <button
+                        key={getId(category)}
+                        type="button"
+                        onMouseEnter={() => setActiveId(getId(category))}
+                        onClick={() => setActiveId(getId(category))}
+                        className={`flex w-full items-center gap-3 px-4 py-3 text-left ${
+                          activeCategory &&
+                          getId(activeCategory) === getId(category)
+                            ? "bg-[#f3e6d4] font-semibold text-[#8a5f26]"
+                            : "hover:bg-gray-100"
+                        }`}
                       >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={brand.logo} alt={brand.name} className="h-12 w-auto object-contain" />
-                        <span className="mt-2 text-center text-sm text-gray-600">
-                          {brand.name}
+                        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-white p-1">
+                          {getCategoryImage(category) ? (
+                            <img
+                              src={getCategoryImage(category)}
+                              alt={category.name}
+                              loading="lazy"
+                              className="h-full w-full object-contain"
+                            />
+                          ) : (
+                            <span className="text-xs font-bold text-gray-400">
+                              {category.name?.charAt(0)}
+                            </span>
+                          )}
+                        </div>
+
+                        <span className="flex-1 text-sm font-semibold">
+                          {category.name}
                         </span>
-                      </Link>
-                    ))}
-                  </div>
+
+                        <LuChevronRight size={15} />
+                      </button>
+                    ))
+                  )}
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-7">
+                  {activeCategory && (
+                    <>
+                      <div className="mb-6 flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          {getCategoryImage(activeCategory) && (
+                            <img
+                              src={getCategoryImage(activeCategory)}
+                              alt={activeCategory.name}
+                              className="h-12 w-12 rounded-lg bg-gray-50 p-1 object-contain"
+                            />
+                          )}
+
+                          <div>
+                            <h2 className="text-lg font-bold text-gray-900">
+                              {activeCategory.name}
+                            </h2>
+
+                            <p className="text-xs text-gray-400">
+                              Explore available brands
+                            </p>
+                          </div>
+                        </div>
+
+                        <span className="text-xs text-gray-400">
+                          {(activeCategory.brands || []).length} Brands
+                        </span>
+                      </div>
+
+                      {renderExploreContent()}
+                    </>
+                  )}
                 </div>
               </div>
             )}
           </div>
 
-          <div className="mx-2 2xl:mx-3 h-[38px] w-px bg-white/80" />
+          <div className="mx-2 h-[38px] w-px shrink-0 bg-white/80 2xl:mx-3" />
 
-          <ul className="flex h-[48px] min-w-0 flex-1 items-center justify-between rounded-lg bg-white px-2 2xl:px-[21px] text-[#161616]">
-            {NAV_CATEGORIES.map((cat, i) => {
-              const brands = getBrandsByCategory(cat.value);
-              return (
-                <li key={cat.value} className="group relative flex h-full items-center">
-                  <Link
-                    href={shopUrl(cat.value)}
-                    className="flex h-full items-center gap-1 2xl:gap-1.5 whitespace-nowrap px-0.5 2xl:px-1 text-[11.5px] 2xl:text-sm font-bold group-hover:text-[#b07d3c] transition-colors"
-                  >
-                    {cat.label}
-                    <LuChevronDown
-                      size={14}
-                      className="transition-transform duration-300 group-hover:rotate-180"
-                    />
-                  </Link>
-                  <div
-                    className={`invisible absolute top-full z-50 w-[220px] translate-y-1 overflow-hidden rounded-b-xl border border-gray-100 bg-white opacity-0 shadow-xl transition-all duration-200 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 ${
-                      i >= NAV_CATEGORIES.length - 3 ? "right-0" : "left-0"
-                    }`}
-                  >
-                    {brands.length ? (
-                      brands.map((brand) => (
-                        <Link
-                          key={brand}
-                          href={shopUrl(cat.value, brand)}
-                          className="block px-5 py-2.5 text-xs font-semibold uppercase text-gray-800 hover:bg-[#f3e6d4] hover:text-[#8a5f26]"
-                        >
-                          {brand}
-                        </Link>
-                      ))
-                    ) : (
-                      <Link
-                        href={shopUrl(cat.value)}
-                        className="block px-5 py-2.5 text-xs font-semibold text-gray-500 hover:bg-[#f3e6d4]"
-                      >
-                        View all {cat.label}
-                      </Link>
-                    )}
-                  </div>
+          <div
+            data-category-nav
+            className="relative min-w-0 flex-1"
+          >
+            <ul className="flex h-[48px] min-w-0 items-center justify-between overflow-visible rounded-lg bg-white px-2 text-[#161616] 2xl:px-[14px]">
+              {treeLoading ? (
+                [0, 1, 2, 3, 4, 5, 6, 7].map((item) => (
+                  <li
+                    key={item}
+                    className="h-4 w-16 animate-pulse rounded bg-gray-200"
+                  />
+                ))
+              ) : treeError ? (
+                <li className="mx-auto text-xs font-medium text-red-500">
+                  Categories could not be loaded.
                 </li>
-              );
-            })}
-          </ul>
+              ) : (
+                navItems.map(renderNavItem)
+              )}
+            </ul>
+          </div>
         </div>
       </div>
 
-      {/* ================= MOBILE / TABLET ================= */}
+      {/* MOBILE HEADER */}
+
       <div className="space-y-3 p-4 xl:hidden">
         <div className="flex items-center gap-2">
           <button
@@ -448,24 +1179,45 @@ const Heading = () => {
           >
             <LuMenu size={21} />
           </button>
+
           <Link href="/" className="mr-auto">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="https://dazzle.com.bd/brandlogo/logo.svg" alt="dazzle" className="w-[100px]" />
+            <img
+              src="https://dazzle.com.bd/brandlogo/logo.svg"
+              alt="dazzle"
+              className="w-[100px]"
+            />
           </Link>
+
           {accountButton("h-10 w-10")}
           {cartButton("h-10 w-10")}
           {themeButton("h-10 w-10")}
         </div>
+
         {renderSearch()}
       </div>
 
+      {/* MOBILE DRAWER */}
+
       {mobileOpen && (
         <div className="fixed inset-0 z-50 xl:hidden">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setMobileOpen(false)} />
-          <aside className="relative flex h-full w-[85%] max-w-[340px] flex-col bg-white text-gray-800">
+          <div
+            className="absolute inset-0 bg-black/50"
+            onClick={() => setMobileOpen(false)}
+          />
+
+          <aside className="relative flex h-full w-[88%] max-w-[380px] flex-col bg-white text-gray-800">
             <div className="flex items-center justify-between bg-[#111] p-5">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="https://dazzle.com.bd/brandlogo/logo.svg" alt="dazzle" className="w-28" />
+              <Link
+                href="/"
+                onClick={() => setMobileOpen(false)}
+              >
+                <img
+                  src="https://dazzle.com.bd/brandlogo/logo.svg"
+                  alt="dazzle"
+                  className="w-28"
+                />
+              </Link>
+
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
@@ -475,40 +1227,112 @@ const Heading = () => {
                 <LuX size={22} />
               </button>
             </div>
-            <nav className="flex-1 overflow-y-auto p-5">
-              <p className="mb-2 text-xs font-bold tracking-wider text-[#b07d3c]">
+
+            <nav className="flex-1 overflow-y-auto p-4">
+              <p className="mb-3 text-xs font-bold tracking-wider text-[#b07d3c]">
                 ALL CATEGORIES
               </p>
-              {NAV_CATEGORIES.map((cat) => (
-                <div key={cat.value} className="border-b border-gray-100">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setMobileCategory(mobileCategory === cat.value ? null : cat.value)
-                    }
-                    className="flex w-full items-center justify-between py-3 text-sm font-bold"
-                  >
-                    {cat.label}
-                    <LuChevronDown
-                      className={`transition-transform ${mobileCategory === cat.value ? "rotate-180" : ""}`}
-                    />
-                  </button>
-                  {mobileCategory === cat.value && (
-                    <div className="mb-2 rounded-lg bg-gray-50">
-                      {[null, ...getBrandsByCategory(cat.value)].map((brand) => (
+
+              {treeLoading && (
+                <p className="py-3 text-sm text-gray-400">
+                  Loading categories...
+                </p>
+              )}
+
+              {treeError && (
+                <p className="py-3 text-sm text-red-500">
+                  Categories could not be loaded.
+                </p>
+              )}
+
+              {!treeLoading && !treeError && tree.length === 0 && (
+                <p className="py-3 text-sm text-gray-400">
+                  No categories available.
+                </p>
+              )}
+
+              {!treeLoading &&
+                !treeError &&
+                tree.map((main) => {
+                  const subCategories = getSubCategories(main);
+                  const mainId = getId(main);
+                  const isMainOpen = openMobileCategory === mainId;
+
+                  return (
+                    <div
+                      key={mainId || main.slug}
+                      className="border-b border-gray-100"
+                    >
+                      {/* MAIN CATEGORY DROPDOWN HEADER */}
+
+                      <div className="flex items-center gap-2">
                         <Link
-                          key={brand || "__all"}
-                          href={shopUrl(cat.value, brand)}
+                          href={`/categories/${main.slug}`}
                           onClick={() => setMobileOpen(false)}
-                          className="block px-4 py-2.5 text-xs uppercase"
+                          className="flex flex-1 items-center gap-3 py-3 text-sm font-bold"
                         >
-                          {brand || `View all ${cat.label}`}
+                          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-gray-50 p-1">
+                            {getCategoryImage(main) ? (
+                              <img
+                                src={getCategoryImage(main)}
+                                alt={main.name}
+                                loading="lazy"
+                                className="h-full w-full object-contain"
+                              />
+                            ) : (
+                              <span className="text-xs text-gray-400">
+                                {main.name?.charAt(0)}
+                              </span>
+                            )}
+                          </div>
+
+                          {main.name}
                         </Link>
-                      ))}
+
+                        {subCategories.length > 0 && (
+                          <button
+                            type="button"
+                            aria-label={`Toggle ${main.name}`}
+                            aria-expanded={isMainOpen}
+                            onClick={() =>
+                              setOpenMobileCategory(
+                                isMainOpen ? null : mainId
+                              )
+                            }
+                            className="grid h-10 w-10 shrink-0 place-items-center rounded-lg transition hover:bg-gray-100"
+                          >
+                            <LuChevronDown
+                              size={19}
+                              className={`transition-transform duration-200 ${
+                                isMainOpen ? "rotate-180" : ""
+                              }`}
+                            />
+                          </button>
+                        )}
+                      </div>
+
+                      {/* SUB CATEGORY DROPDOWN */}
+
+                      {isMainOpen && subCategories.length > 0 && (
+                        <div className="mb-3 ml-3 border-l-2 border-[#d4aa7a] pl-2">
+                          {subCategories.map((sub) => (
+                            <MobileCategoryItem
+                              key={getId(sub) || sub.slug}
+                              item={sub}
+                              level={1}
+                              path={{
+                                category: main.slug,
+                                sub: sub.slug,
+                              }}
+                              onNavigate={() => setMobileOpen(false)}
+                            />
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              ))}
+                  );
+                })}
+
               <div className="mt-5 space-y-1 text-sm font-semibold">
                 {[
                   ...NAV_LINKS,
@@ -527,8 +1351,13 @@ const Heading = () => {
                     {link.label}
                   </Link>
                 ))}
-                <a href="tel:09638001122" className="flex items-center gap-2 py-2.5">
-                  <LuPhone /> 09638001122
+
+                <a
+                  href="tel:09638001122"
+                  className="flex items-center gap-2 py-2.5"
+                >
+                  <LuPhone />
+                  09638001122
                 </a>
               </div>
             </nav>

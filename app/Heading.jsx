@@ -1057,7 +1057,7 @@ const Heading = () => {
         <div className="mx-auto flex h-[87px] max-w-[1328px] items-center">
           <Link href="/" className="shrink-0">
             <img
-              src="https://dazzle.com.bd/brandlogo/logo.svg"
+              src="/25.png"
               alt="dazzle"
               className="w-[131px]"
             />
@@ -1248,7 +1248,7 @@ const Heading = () => {
 
           <Link href="/" className="mr-auto">
             <img
-              src="https://dazzle.com.bd/brandlogo/logo.svg"
+              src="/25.png"
               alt="dazzle"
               className="w-[100px]"
             />
@@ -1278,7 +1278,7 @@ const Heading = () => {
                 onClick={() => setMobileOpen(false)}
               >
                 <img
-                  src="https://dazzle.com.bd/brandlogo/logo.svg"
+                  src="/25.png"
                   alt="dazzle"
                   className="w-28"
                 />

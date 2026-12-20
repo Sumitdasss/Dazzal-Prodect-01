@@ -461,22 +461,22 @@ function FilterSection({ title, children, defaultOpen = true }) {
   const [open, setOpen] = useState(defaultOpen);
 
   return (
-    <div className="mb-4">
+    <div className="mb-3 sm:mb-4">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between rounded-lg bg-[#f6f1ec] px-3 py-2.5 text-left text-[13px] font-semibold text-gray-800"
+        className="flex w-full items-center justify-between rounded-lg bg-[#f6f1ec] px-2.5 py-2 text-left text-[12px] font-semibold text-gray-800 sm:px-3 sm:py-2.5 sm:text-[13px]"
       >
         {title}
         <Chevron open={open} />
       </button>
-      {open && <div className="px-1 pt-3">{children}</div>}
+      {open && <div className="px-1 pt-2.5 sm:pt-3">{children}</div>}
     </div>
   );
 }
 
 function EmptyHint({ children = "Product add করলে এখানে option আসবে" }) {
-  return <p className="px-2 text-xs text-gray-400">{children}</p>;
+  return <p className="px-2 text-[11px] text-gray-400 sm:text-xs">{children}</p>;
 }
 
 function CheckList({ items, selected, onToggle, columns = 2 }) {
@@ -484,7 +484,7 @@ function CheckList({ items, selected, onToggle, columns = 2 }) {
 
   return (
     <div
-      className={`grid gap-x-3 gap-y-2.5 ${
+      className={`grid gap-x-2 gap-y-2 sm:gap-x-3 sm:gap-y-2.5 ${
         columns === 2 ? "grid-cols-2" : "grid-cols-1"
       }`}
     >
@@ -499,7 +499,7 @@ function CheckList({ items, selected, onToggle, columns = 2 }) {
         return (
           <label
             key={value}
-            className="flex cursor-pointer items-start gap-2 text-xs text-gray-600"
+            className="flex cursor-pointer items-start gap-1.5 text-[11px] text-gray-600 sm:gap-2 sm:text-xs"
           >
             <input
               type="checkbox"
@@ -585,9 +585,9 @@ function PriceInput({ label, value, onCommit, disabled }) {
   };
 
   return (
-    <div className="flex-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5">
-      <div className="text-[9px] text-gray-400">{label}</div>
-      <div className="flex items-center text-xs font-semibold text-gray-800">
+    <div className="flex-1 rounded-lg border border-gray-200 bg-white px-2 py-1 sm:px-3 sm:py-1.5">
+      <div className="text-[8px] text-gray-400 sm:text-[9px]">{label}</div>
+      <div className="flex items-center text-[11px] font-semibold text-gray-800 sm:text-xs">
         <span className="mr-0.5">৳</span>
         <input
           type="number"
@@ -608,7 +608,7 @@ function PriceInput({ label, value, onCommit, disabled }) {
 // =====================================================
 
 const BADGE_STYLES =
-  "rounded-full bg-[#4a2a08] px-2.5 py-1 text-[9px] font-semibold text-white";
+  "rounded-full bg-[#4a2a08] px-1.5 py-0.5 text-[8px] font-semibold text-white sm:px-2.5 sm:py-1 sm:text-[9px]";
 
 function ProductCard({ product }) {
   const stock = totalStock(product);
@@ -632,10 +632,10 @@ function ProductCard({ product }) {
           : "";
 
   return (
-    <div className="relative flex h-full flex-col rounded-2xl bg-white p-3 shadow-sm">
-      <div className="mb-2 flex items-start justify-between">
+    <div className="relative flex h-full flex-col rounded-xl bg-white p-2 shadow-sm sm:rounded-2xl sm:p-3">
+      <div className="mb-1.5 flex items-start justify-between sm:mb-2">
         {percent > 0 ? (
-          <span className="rounded-full bg-[#f87171] px-2 py-0.5 text-[9px] font-bold text-white">
+          <span className="rounded-full bg-[#f87171] px-1.5 py-0.5 text-[8px] font-bold text-white sm:px-2 sm:text-[9px]">
             {percent}%
           </span>
         ) : (
@@ -644,7 +644,10 @@ function ProductCard({ product }) {
         {badge && <span className={BADGE_STYLES}>{badge}</span>}
       </div>
 
-      <Link href={productHref} className="flex h-40 items-center justify-center">
+      <Link
+        href={productHref}
+        className="flex h-28 items-center justify-center sm:h-36 md:h-40"
+      >
         <img
           src={image}
           alt={product.name || "Product"}
@@ -653,9 +656,9 @@ function ProductCard({ product }) {
         />
       </Link>
 
-      <div className="mt-2 flex items-center justify-between">
+      <div className="mt-1.5 flex items-center justify-between sm:mt-2">
         {stock > 0 && stock <= 5 ? (
-          <span className="rounded-full bg-green-700 px-2 py-0.5 text-[9px] font-semibold text-white">
+          <span className="rounded-full bg-green-700 px-1.5 py-0.5 text-[8px] font-semibold text-white sm:px-2 sm:text-[9px]">
             Few Left Only!
           </span>
         ) : (
@@ -664,7 +667,7 @@ function ProductCard({ product }) {
         <button
           type="button"
           aria-label="Wishlist"
-          className="flex h-7 w-7 items-center justify-center rounded-full bg-gray-100 text-gray-500 hover:text-red-500"
+          className="flex h-6 w-6 items-center justify-center rounded-full bg-gray-100 text-gray-500 hover:text-red-500 sm:h-7 sm:w-7"
         >
           ♡
         </button>
@@ -672,7 +675,7 @@ function ProductCard({ product }) {
 
       <Link
         href={productHref}
-        className="mt-2 line-clamp-2 text-[13px] font-medium leading-snug text-gray-800"
+        className="mt-1.5 line-clamp-2 text-[11px] font-medium leading-snug text-gray-800 sm:mt-2 sm:text-[13px]"
       >
         {product.name}{" "}
         <span className={stock > 0 ? "text-green-600" : "text-red-500"}>
@@ -680,28 +683,28 @@ function ProductCard({ product }) {
         </span>
       </Link>
 
-      <div className="mt-2 flex items-baseline gap-2">
-        <span className="text-[15px] font-bold text-gray-900">
+      <div className="mt-1.5 flex items-baseline gap-1.5 sm:mt-2 sm:gap-2">
+        <span className="text-[13px] font-bold text-gray-900 sm:text-[15px]">
           {formatPrice(sell)}
         </span>
         {hasDiscount && (
-          <span className="text-[11px] text-gray-400 line-through">
+          <span className="text-[10px] text-gray-400 line-through sm:text-[11px]">
             {formatPrice(product.price)}
           </span>
         )}
       </div>
 
-      <div className="mt-auto flex items-center gap-2 pt-3">
+      <div className="mt-auto flex items-center gap-1.5 pt-2 sm:gap-2 sm:pt-3">
         <Link
           href={productHref}
-          className="flex-1 rounded-lg border border-[#c9a27a] bg-white py-2 text-center text-xs font-semibold text-[#6b3b0a] transition hover:bg-[#6b3b0a] hover:text-white"
+          className="flex-1 rounded-lg border border-[#c9a27a] bg-white py-1.5 text-center text-[10px] font-semibold text-[#6b3b0a] transition hover:bg-[#6b3b0a] hover:text-white sm:py-2 sm:text-xs"
         >
           View Product
         </Link>
         <Link
           href={productHref}
           aria-label="View product"
-          className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 text-gray-500"
+          className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-500 sm:h-9 sm:w-9"
         >
           ◉
         </Link>
@@ -712,12 +715,12 @@ function ProductCard({ product }) {
 
 function PlaceholderCard() {
   return (
-    <div className="flex h-full min-h-[330px] flex-col rounded-2xl bg-white p-3 shadow-sm">
-      <div className="h-4 w-10 rounded-full bg-gray-100" />
-      <div className="my-3 flex-1 animate-pulse rounded-xl bg-gray-100" />
-      <div className="h-3 w-3/4 rounded bg-gray-100" />
-      <div className="mt-2 h-4 w-1/3 rounded bg-gray-100" />
-      <div className="mt-4 h-9 rounded-lg bg-gray-100" />
+    <div className="flex h-full min-h-[260px] flex-col rounded-xl bg-white p-2 shadow-sm sm:min-h-[300px] sm:rounded-2xl sm:p-3 md:min-h-[330px]">
+      <div className="h-3 w-8 rounded-full bg-gray-100 sm:h-4 sm:w-10" />
+      <div className="my-2 flex-1 animate-pulse rounded-lg bg-gray-100 sm:my-3 sm:rounded-xl" />
+      <div className="h-2.5 w-3/4 rounded bg-gray-100 sm:h-3" />
+      <div className="mt-1.5 h-3.5 w-1/3 rounded bg-gray-100 sm:mt-2 sm:h-4" />
+      <div className="mt-3 h-8 rounded-lg bg-gray-100 sm:mt-4 sm:h-9" />
     </div>
   );
 }
@@ -731,19 +734,19 @@ function ProductSlider({ title, products, dark = false }) {
   if (!products.length) return null;
 
   const scroll = (direction) => {
-    ref.current?.scrollBy({ left: direction * 300, behavior: "smooth" });
+    ref.current?.scrollBy({ left: direction * 280, behavior: "smooth" });
   };
 
   const [first, ...rest] = title.split(" ");
 
   return (
     <section
-      className="mb-6 rounded-2xl p-4 md:p-5"
+      className="mb-4 rounded-xl p-3 sm:mb-5 sm:rounded-2xl sm:p-4 md:mb-6 md:p-5"
       style={{ background: dark ? BRAND_COLOR : "#f4efe9" }}
     >
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-3 flex items-center justify-between sm:mb-4">
         <h2
-          className={`text-2xl font-bold ${
+          className={`text-lg font-bold sm:text-xl md:text-2xl ${
             dark ? "text-white" : "text-gray-900"
           }`}
         >
@@ -752,13 +755,13 @@ function ProductSlider({ title, products, dark = false }) {
             {rest.join(" ")}
           </span>
         </h2>
-        <div className="flex gap-2">
+        <div className="flex gap-1.5 sm:gap-2">
           {["‹", "›"].map((arrow, index) => (
             <button
               key={arrow}
               type="button"
               onClick={() => scroll(index === 0 ? -1 : 1)}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/80 text-lg text-gray-700 hover:bg-white"
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-white/80 text-base text-gray-700 hover:bg-white sm:h-8 sm:w-8 sm:text-lg"
             >
               {arrow}
             </button>
@@ -768,12 +771,12 @@ function ProductSlider({ title, products, dark = false }) {
 
       <div
         ref={ref}
-        className="flex snap-x gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex snap-x gap-3 overflow-x-auto pb-2 [scrollbar-width:none] sm:gap-4 [&::-webkit-scrollbar]:hidden"
       >
         {products.map((product) => (
           <div
             key={product._id}
-            className="w-[220px] shrink-0 snap-start sm:w-[calc(50%-8px)] xl:w-[calc(25%-12px)]"
+            className="w-[160px] shrink-0 snap-start xs:w-[180px] sm:w-[200px] md:w-[220px] lg:w-[calc(25%-12px)] xl:w-[calc(25%-12px)]"
           >
             <ProductCard product={product} />
           </div>
@@ -1118,7 +1121,7 @@ export default function CategoryView({
   // Loading / Error
   if (treeLoading) {
     return (
-      <main className="mx-auto max-w-[1300px] px-5 py-20 text-center text-gray-500">
+      <main className="mx-auto max-w-[1300px] px-4 py-12 text-center text-sm text-gray-500 sm:px-5 sm:py-16 sm:text-base md:py-20">
         Loading categories...
       </main>
     );
@@ -1126,9 +1129,14 @@ export default function CategoryView({
 
   if (treeError || !node) {
     return (
-      <main className="mx-auto max-w-[1300px] px-5 py-20 text-center">
-        <p className="text-red-500">{treeError || "Category not found"}</p>
-        <Link href={CATEGORY_BASE} className="mt-4 inline-block underline">
+      <main className="mx-auto max-w-[1300px] px-4 py-12 text-center sm:px-5 sm:py-16 md:py-20">
+        <p className="text-sm text-red-500 sm:text-base">
+          {treeError || "Category not found"}
+        </p>
+        <Link
+          href={CATEGORY_BASE}
+          className="mt-3 inline-block text-sm underline sm:mt-4"
+        >
           Back to Categories
         </Link>
       </main>
@@ -1137,15 +1145,15 @@ export default function CategoryView({
 
   // Sidebar
   const sidebar = (
-    <aside className="rounded-2xl bg-white p-3">
+    <aside className="rounded-xl bg-white p-2.5 sm:rounded-2xl sm:p-3">
       {children.length > 0 && (
         <FilterSection title="Sub Categories">
-          <ul className="space-y-2 px-1">
+          <ul className="space-y-1.5 px-1 sm:space-y-2">
             {children.map((child) => (
               <li key={child._id}>
                 <Link
                   href={`${CATEGORY_BASE}/${child.slug}`}
-                  className="text-xs text-gray-600 hover:text-[#6b3b0a]"
+                  className="text-[11px] text-gray-600 hover:text-[#6b3b0a] sm:text-xs"
                 >
                   {child.name}
                 </Link>
@@ -1163,7 +1171,7 @@ export default function CategoryView({
           disabled={noPriceData}
           onChange={(value) => setFilter("price", value)}
         />
-        <div className="mt-3 flex items-center gap-2">
+        <div className="mt-2.5 flex items-center gap-1.5 sm:mt-3 sm:gap-2">
           <PriceInput
             label="Minimum"
             value={priceRange[0]}
@@ -1227,11 +1235,11 @@ export default function CategoryView({
       </FilterSection>
 
       <FilterSection title="Rating" defaultOpen={false}>
-        <div className="space-y-2.5">
+        <div className="space-y-2 sm:space-y-2.5">
           {[4, 3, 2].map((rating) => (
             <label
               key={rating}
-              className="flex cursor-pointer items-center gap-2 text-xs text-gray-600"
+              className="flex cursor-pointer items-center gap-1.5 text-[11px] text-gray-600 sm:gap-2 sm:text-xs"
             >
               <input
                 type="radio"
@@ -1249,7 +1257,7 @@ export default function CategoryView({
             <button
               type="button"
               onClick={() => setFilter("rating", 0)}
-              className="text-[11px] text-gray-400 underline"
+              className="text-[10px] text-gray-400 underline sm:text-[11px]"
             >
               Clear rating
             </button>
@@ -1285,7 +1293,7 @@ export default function CategoryView({
         <button
           type="button"
           onClick={clearAll}
-          className="mt-2 w-full rounded-lg border border-gray-200 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50"
+          className="mt-2 w-full rounded-lg border border-gray-200 py-1.5 text-[11px] font-semibold text-gray-600 hover:bg-gray-50 sm:py-2 sm:text-xs"
         >
           Clear all filters
         </button>
@@ -1302,12 +1310,25 @@ export default function CategoryView({
       <style
         dangerouslySetInnerHTML={{
           __html: `
-            .dz-banner .swiper-pagination { bottom: 12px !important; }
+            .dz-banner .swiper-pagination { bottom: 10px !important; }
+            @media (min-width: 640px) {
+              .dz-banner .swiper-pagination { bottom: 12px !important; }
+            }
             .dz-banner .swiper-pagination-bullet {
-              width: 8px; height: 8px; background: #fff; opacity: .6; transition: all .2s;
+              width: 7px; height: 7px; background: #fff; opacity: .6; transition: all .2s;
+            }
+            @media (min-width: 640px) {
+              .dz-banner .swiper-pagination-bullet {
+                width: 8px; height: 8px;
+              }
             }
             .dz-banner .swiper-pagination-bullet-active {
-              width: 26px; border-radius: 999px; background: #e2b98b; opacity: 1;
+              width: 20px; border-radius: 999px; background: #e2b98b; opacity: 1;
+            }
+            @media (min-width: 640px) {
+              .dz-banner .swiper-pagination-bullet-active {
+                width: 26px;
+              }
             }
             .dz-range input[type=range] {
               position: absolute; inset: 0; width: 100%; height: 100%; margin: 0;
@@ -1329,9 +1350,9 @@ export default function CategoryView({
         }}
       />
 
-      <div className="mx-auto max-w-[1440px] px-4 py-5 md:px-5">
+      <div className="mx-auto max-w-[1440px] px-3 py-3 sm:px-4 sm:py-4 md:px-5 md:py-5">
         {/* Breadcrumb */}
-        <nav className="mb-4 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+        <nav className="mb-3 flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500 sm:mb-4 sm:gap-2 sm:text-xs">
           <Link href="/" className="hover:text-black">
             Home
           </Link>
@@ -1340,7 +1361,10 @@ export default function CategoryView({
             Categories
           </Link>
           {path.map((item, index) => (
-            <span key={item._id || item.slug} className="flex items-center gap-2">
+            <span
+              key={item._id || item.slug}
+              className="flex items-center gap-1.5 sm:gap-2"
+            >
               <span>›</span>
               {index === path.length - 1 ? (
                 <span className="font-medium text-black">{item.name}</span>
@@ -1357,7 +1381,7 @@ export default function CategoryView({
         </nav>
 
         {/* Brand Pills */}
-        <div className="mb-5 flex flex-wrap gap-2">
+        <div className="mb-3 flex flex-wrap gap-1.5 sm:mb-4 sm:gap-2 md:mb-5">
           {[
             { label: "All", slug: "" },
             ...brandList.map((b) => ({ label: b.name, slug: b.slug })),
@@ -1372,7 +1396,7 @@ export default function CategoryView({
                   setSelectedBrandSlug(currentBrandSlug);
                   setVisible(PAGE_SIZE);
                 }}
-                className={`rounded-full border px-4 py-1.5 text-xs transition ${
+                className={`rounded-full border px-2.5 py-1 text-[10px] transition sm:px-3.5 sm:py-1.5 sm:text-[11px] md:px-4 md:text-xs ${
                   active
                     ? "border-[#6b3b0a] bg-[#6b3b0a] font-semibold text-white"
                     : "border-gray-200 bg-white text-[#2b3a67] hover:border-[#6b3b0a]"
@@ -1388,12 +1412,12 @@ export default function CategoryView({
         <button
           type="button"
           onClick={() => setMobileFilter((v) => !v)}
-          className="mb-4 w-full rounded-lg border border-gray-200 bg-white py-2 text-sm font-medium lg:hidden"
+          className="mb-3 w-full rounded-lg border border-gray-200 bg-white py-2 text-xs font-medium sm:mb-4 sm:text-sm lg:hidden"
         >
           {mobileFilter ? "Hide Filters" : "Show Filters"}
         </button>
 
-        <div className="grid gap-5 lg:grid-cols-[240px_1fr]">
+        <div className="grid gap-3 sm:gap-4 md:gap-5 lg:grid-cols-[220px_1fr] xl:grid-cols-[240px_1fr]">
           <div className={`${mobileFilter ? "block" : "hidden"} lg:block`}>
             {sidebar}
           </div>
@@ -1406,7 +1430,7 @@ export default function CategoryView({
 
             {/* Banner */}
             {banners.length > 0 && (
-              <section className="dz-banner mb-6 w-full overflow-hidden rounded-2xl">
+              <section className="dz-banner mb-4 w-full overflow-hidden rounded-xl sm:mb-5 sm:rounded-2xl md:mb-6">
                 <Swiper
                   key={`${slug}-${banners.length}`}
                   modules={[Autoplay, Pagination]}
@@ -1438,7 +1462,7 @@ export default function CategoryView({
                             <img
                               src={banner.src}
                               alt={banner.alt}
-                              className="block h-[160px] w-full object-cover sm:h-[220px] md:h-[200px] lg:h-[240px]"
+                              className="block h-[140px] w-full object-cover xs:h-[160px] sm:h-[200px] md:h-[220px] lg:h-[240px]"
                               loading={index === 0 ? "eager" : "lazy"}
                             />
                           </a>
@@ -1447,7 +1471,7 @@ export default function CategoryView({
                             <img
                               src={banner.src}
                               alt={banner.alt}
-                              className="block h-[160px] w-full object-cover sm:h-[220px] md:h-[200px] lg:h-[240px]"
+                              className="block h-[140px] w-full object-cover xs:h-[160px] sm:h-[200px] md:h-[220px] lg:h-[240px]"
                               loading={index === 0 ? "eager" : "lazy"}
                             />
                           </Link>
@@ -1456,7 +1480,7 @@ export default function CategoryView({
                         <img
                           src={banner.src}
                           alt={banner.alt}
-                          className="block h-[160px] w-full object-cover sm:h-[220px] md:h-[200px] lg:h-[240px]"
+                          className="block h-[140px] w-full object-cover xs:h-[160px] sm:h-[200px] md:h-[220px] lg:h-[240px]"
                           loading={index === 0 ? "eager" : "lazy"}
                         />
                       )}
@@ -1474,11 +1498,11 @@ export default function CategoryView({
 
             {/* All Products */}
             <section>
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-xl font-bold text-gray-900">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-4 sm:gap-3">
+                <h2 className="text-base font-bold text-gray-900 sm:text-lg md:text-xl">
                   All {brandName ? `${brandName} ` : ""}
                   {node.name}{" "}
-                  <span className="text-sm font-normal text-gray-400">
+                  <span className="text-xs font-normal text-gray-400 sm:text-sm">
                     ({filtered.length})
                   </span>
                 </h2>
@@ -1489,7 +1513,7 @@ export default function CategoryView({
                     setSort(e.target.value);
                     setVisible(PAGE_SIZE);
                   }}
-                  className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700 outline-none"
+                  className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-[11px] text-gray-700 outline-none sm:px-3 sm:py-2 sm:text-xs"
                 >
                   <option value="default">Default</option>
                   <option value="newest">Newest</option>
@@ -1500,7 +1524,7 @@ export default function CategoryView({
               </div>
 
               {productsLoading && (
-                <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-4">
                   {[1, 2, 3, 4].map((item) => (
                     <PlaceholderCard key={item} />
                   ))}
@@ -1508,34 +1532,34 @@ export default function CategoryView({
               )}
 
               {!productsLoading && productError && (
-                <div className="rounded-2xl bg-white px-4 py-12 text-center">
-                  <p className="text-sm text-red-500">{productError}</p>
-                  <p className="mt-2 text-xs text-gray-400">
+                <div className="rounded-xl bg-white px-3 py-8 text-center sm:rounded-2xl sm:px-4 sm:py-12">
+                  <p className="text-xs text-red-500 sm:text-sm">{productError}</p>
+                  <p className="mt-1.5 text-[10px] text-gray-400 sm:mt-2 sm:text-xs">
                     API URL এবং backend response চেক করো।
                   </p>
                 </div>
               )}
 
               {!productsLoading && !productError && filtered.length === 0 && (
-                <div className="rounded-2xl bg-white py-16 text-center text-sm text-gray-400">
+                <div className="rounded-xl bg-white py-10 text-center text-xs text-gray-400 sm:rounded-2xl sm:py-16 sm:text-sm">
                   কোনো প্রোডাক্ট পাওয়া যায়নি
                 </div>
               )}
 
               {!productsLoading && filtered.length > 0 && (
                 <>
-                  <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-4">
                     {filtered.slice(0, visible).map((product) => (
                       <ProductCard key={product._id} product={product} />
                     ))}
                   </div>
 
                   {visible < filtered.length && (
-                    <div className="mt-6 text-center">
+                    <div className="mt-4 text-center sm:mt-6">
                       <button
                         type="button"
                         onClick={() => setVisible((v) => v + PAGE_SIZE)}
-                        className="rounded-lg bg-[#6b3b0a] px-8 py-2.5 text-sm font-semibold text-white hover:opacity-90"
+                        className="rounded-lg bg-[#6b3b0a] px-6 py-2 text-xs font-semibold text-white hover:opacity-90 sm:px-8 sm:py-2.5 sm:text-sm"
                       >
                         Load more
                       </button>

@@ -22,7 +22,7 @@ import {
   Tag,
 } from "lucide-react";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/category";
+const API = process.env.NEXT_PUBLIC_API_URL||"http://localhost:5000/api/category";
 const MAX_BANNER_IMAGES = 8;
 
 const TYPES = {

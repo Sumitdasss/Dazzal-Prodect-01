@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Autoplay, Pagination } from "swiper/modules";
 
@@ -611,15 +612,27 @@ const BADGE_STYLES =
   "rounded-full bg-[#4a2a08] px-1.5 py-0.5 text-[8px] font-semibold text-white sm:px-2.5 sm:py-1 sm:text-[9px]";
 
 function ProductCard({ product }) {
+  const pathname = usePathname();
+
   const stock = totalStock(product);
   const sell = sellPrice(product);
   const percent = discountPercent(product);
   const hasDiscount = sell < (Number(product.price) || 0);
   const image = getProductImage(product);
 
-  const productHref = product.slug
-    ? `/products/${product.slug}`
-    : `/products/${product._id}`;
+  const slug = product.slug || product._id;
+  const baseHref = `/products/${encodeURIComponent(slug)}`;
+
+  // বর্তমান Category অথবা Brand পেজের pathname সংরক্ষণ
+  const validFromPath = /^\/(brands|categories)(\/[A-Za-z0-9_-]+)*\/?$/.test(
+    pathname
+  )
+    ? pathname
+    : "";
+
+  const productHref = validFromPath
+    ? `${baseHref}?from=${encodeURIComponent(validFromPath)}`
+    : baseHref;
 
   const badge = product.isNew
     ? "New Arrival"
@@ -641,6 +654,7 @@ function ProductCard({ product }) {
         ) : (
           <span />
         )}
+
         {badge && <span className={BADGE_STYLES}>{badge}</span>}
       </div>
 
@@ -664,6 +678,7 @@ function ProductCard({ product }) {
         ) : (
           <span />
         )}
+
         <button
           type="button"
           aria-label="Wishlist"
@@ -687,6 +702,7 @@ function ProductCard({ product }) {
         <span className="text-[13px] font-bold text-gray-900 sm:text-[15px]">
           {formatPrice(sell)}
         </span>
+
         {hasDiscount && (
           <span className="text-[10px] text-gray-400 line-through sm:text-[11px]">
             {formatPrice(product.price)}
@@ -701,6 +717,7 @@ function ProductCard({ product }) {
         >
           View Product
         </Link>
+
         <Link
           href={productHref}
           aria-label="View product"

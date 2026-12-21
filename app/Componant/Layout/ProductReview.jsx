@@ -8,12 +8,14 @@ import { Star, Camera, X } from "lucide-react";
 // =====================================================
 // CONFIG  (change these if your backend routes differ)
 // =====================================================
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:5000";
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL||
+  "http://localhost:5000/api";
 
 // GET  -> { reviews, total, average, counts, page, limit, totalPages }   (getProductReviews)
 // POST -> multipart/form-data                                            (createReview)
 const reviewsUrl = (productId) =>
-  `${API_BASE}/products/${encodeURIComponent(productId)}/reviews`;
+  `${API_BASE.replace(/\/+$/, "")}/products/${encodeURIComponent(productId)}/reviews`;
 
 // multer field name used by the review upload route: upload.array("images", 5)
 const REVIEW_IMAGE_FIELD = "images";

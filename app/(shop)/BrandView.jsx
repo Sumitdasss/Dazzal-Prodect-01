@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Autoplay, Pagination } from "swiper/modules";
 
@@ -17,7 +18,7 @@ const API_BASE = (
   process.env.NEXT_PUBLIC_API_URL ||
   "http://localhost:5000/api"
 ).replace(/\/+$/, "");
-
+ProductCard
 const API_ORIGIN = API_BASE.replace(/\/api$/i, "");
 
 const CATEGORY_BASE = "/categories";
@@ -1055,64 +1056,67 @@ const BADGE_STYLES =
   "rounded-full bg-[#4a2a08] px-2.5 py-1 text-[9px] font-semibold text-white";
 
 function ProductCard({ product }) {
+  const pathname = usePathname();
+
   const stock = totalStock(product);
   const sell = sellPrice(product);
   const percent = discountPercent(product);
-
-  const price = Number(product?.price) || 0;
-  const hasDiscount = sell < price;
-
+  const hasDiscount = sell < (Number(product.price) || 0);
   const image = getProductImage(product);
 
-  const productHref = product?.slug
-    ? `/products/${product.slug}`
-    : `/products/${product._id}`;
+  const slug = product.slug || product._id;
+  const baseHref = `/products/${encodeURIComponent(slug)}`;
 
-  const badge = product?.isNew
+  // বর্তমান Category অথবা Brand পেজের pathname সংরক্ষণ
+  const validFromPath = /^\/(brands|categories)(\/[A-Za-z0-9_-]+)*\/?$/.test(
+    pathname
+  )
+    ? pathname
+    : "";
+
+  const productHref = validFromPath
+    ? `${baseHref}?from=${encodeURIComponent(validFromPath)}`
+    : baseHref;
+
+  const badge = product.isNew
     ? "New Arrival"
-    : product?.isBestSeller
+    : product.isBestSeller
       ? "Top Selling"
-      : product?.isFeatured
+      : product.isFeatured
         ? "Hot Product"
-        : "";
+        : product.isBrand
+          ? "Brand"
+          : "";
 
   return (
-    <div className="relative flex h-full flex-col rounded-2xl bg-white p-3 shadow-sm">
-      <div className="mb-2 flex items-start justify-between">
+    <div className="relative flex h-full flex-col rounded-xl bg-white p-2 shadow-sm sm:rounded-2xl sm:p-3">
+      <div className="mb-1.5 flex items-start justify-between sm:mb-2">
         {percent > 0 ? (
-          <span className="rounded-full bg-[#f87171] px-2 py-0.5 text-[9px] font-bold text-white">
+          <span className="rounded-full bg-[#f87171] px-1.5 py-0.5 text-[8px] font-bold text-white sm:px-2 sm:text-[9px]">
             {percent}%
           </span>
         ) : (
           <span />
         )}
 
-        {badge && (
-          <span className={BADGE_STYLES}>
-            {badge}
-          </span>
-        )}
+        {badge && <span className={BADGE_STYLES}>{badge}</span>}
       </div>
 
       <Link
         href={productHref}
-        className="flex h-40 items-center justify-center"
+        className="flex h-28 items-center justify-center sm:h-36 md:h-40"
       >
         <img
           src={image}
-          alt={product?.name || "Product"}
+          alt={product.name || "Product"}
           className="h-full w-full object-contain"
           loading="lazy"
-          onError={(event) => {
-            event.currentTarget.src =
-              "/images/placeholder.png";
-          }}
         />
       </Link>
 
-      <div className="mt-2 flex items-center justify-between">
+      <div className="mt-1.5 flex items-center justify-between sm:mt-2">
         {stock > 0 && stock <= 5 ? (
-          <span className="rounded-full bg-green-700 px-2 py-0.5 text-[9px] font-semibold text-white">
+          <span className="rounded-full bg-green-700 px-1.5 py-0.5 text-[8px] font-semibold text-white sm:px-2 sm:text-[9px]">
             Few Left Only!
           </span>
         ) : (
@@ -1122,7 +1126,7 @@ function ProductCard({ product }) {
         <button
           type="button"
           aria-label="Wishlist"
-          className="flex h-7 w-7 items-center justify-center rounded-full bg-gray-100 text-gray-500 hover:text-red-500"
+          className="flex h-6 w-6 items-center justify-center rounded-full bg-gray-100 text-gray-500 hover:text-red-500 sm:h-7 sm:w-7"
         >
           ♡
         </button>
@@ -1130,38 +1134,30 @@ function ProductCard({ product }) {
 
       <Link
         href={productHref}
-        className="mt-2 line-clamp-2 text-[13px] font-medium leading-snug text-gray-800"
+        className="mt-1.5 line-clamp-2 text-[11px] font-medium leading-snug text-gray-800 sm:mt-2 sm:text-[13px]"
       >
-        {product?.name || "Unnamed Product"}{" "}
-        <span
-          className={
-            stock > 0
-              ? "text-green-600"
-              : "text-red-500"
-          }
-        >
-          {stock > 0
-            ? "In Stock"
-            : "Out of Stock"}
+        {product.name}{" "}
+        <span className={stock > 0 ? "text-green-600" : "text-red-500"}>
+          {stock > 0 ? "In Stock" : "Out of Stock"}
         </span>
       </Link>
 
-      <div className="mt-2 flex items-baseline gap-2">
-        <span className="text-[15px] font-bold text-gray-900">
+      <div className="mt-1.5 flex items-baseline gap-1.5 sm:mt-2 sm:gap-2">
+        <span className="text-[13px] font-bold text-gray-900 sm:text-[15px]">
           {formatPrice(sell)}
         </span>
 
         {hasDiscount && (
-          <span className="text-[11px] text-gray-400 line-through">
-            {formatPrice(price)}
+          <span className="text-[10px] text-gray-400 line-through sm:text-[11px]">
+            {formatPrice(product.price)}
           </span>
         )}
       </div>
 
-      <div className="mt-auto flex items-center gap-2 pt-3">
+      <div className="mt-auto flex items-center gap-1.5 pt-2 sm:gap-2 sm:pt-3">
         <Link
           href={productHref}
-          className="flex-1 rounded-lg border border-[#c9a27a] bg-white py-2 text-center text-xs font-semibold text-[#6b3b0a] transition hover:bg-[#6b3b0a] hover:text-white"
+          className="flex-1 rounded-lg border border-[#c9a27a] bg-white py-1.5 text-center text-[10px] font-semibold text-[#6b3b0a] transition hover:bg-[#6b3b0a] hover:text-white sm:py-2 sm:text-xs"
         >
           View Product
         </Link>
@@ -1169,7 +1165,7 @@ function ProductCard({ product }) {
         <Link
           href={productHref}
           aria-label="View product"
-          className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 text-gray-500"
+          className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-500 sm:h-9 sm:w-9"
         >
           ◉
         </Link>

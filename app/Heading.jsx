@@ -4,7 +4,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Urbanist } from "next/font/google";
 import { useTheme } from "next-themes";
 
@@ -367,7 +367,7 @@ function DesktopDropdownItem({
 
 const Heading = () => {
   const router = useRouter();
-
+  const pathname = usePathname();
   const cart = useStore((state) => state.cart);
   const user = useStore((state) => state.user);
 
@@ -601,6 +601,21 @@ const Heading = () => {
   /* =========================================
      SEARCH SUBMIT
   ========================================= */
+const getProductHref = (product) => {
+  const slug = product.slug || product.id;
+
+  const baseHref = `/products/${encodeURIComponent(slug)}`;
+
+  const validFromPath =
+    /^\/(brands|categories)(\/[A-Za-z0-9_-]+)*\/?$/.test(pathname)
+      ? pathname
+      : "";
+
+  return validFromPath
+    ? `${baseHref}?from=${encodeURIComponent(validFromPath)}`
+    : baseHref;
+};
+
 
   const submitSearch = (e) => {
     e.preventDefault();
@@ -740,10 +755,10 @@ const Heading = () => {
                       {displayedProducts.slice(0, 12).map((product) => (
                         <Link
                           key={product.id}
-                          href={`/products/${product.slug || product.id}`}
-                          onClick={() => {
-                            setSearch("");
-                            setIsFocused(false);
+  href={getProductHref(product)}
+  onClick={() => {
+    setSearch("");
+    setIsFocused(false);
                           }}
                           className="flex flex-col rounded-xl border border-gray-100 p-2 transition hover:shadow-md"
                         >

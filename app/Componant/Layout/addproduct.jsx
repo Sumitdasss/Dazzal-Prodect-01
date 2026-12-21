@@ -165,6 +165,23 @@ const PRODUCT_FLAGS = [
   { name: "isBrand", label: "Brand Products" },
 ];
 
+// Suggested specification categories (free text is also allowed)
+const SPEC_CATEGORY_SUGGESTIONS = [
+  "Network",
+  "Launch",
+  "Body",
+  "Display",
+  "Platform",
+  "Memory",
+  "Main Camera",
+  "Selfie camera",
+  "Sound",
+  "Comms",
+  "Features",
+  "Battery",
+  "Misc",
+];
+
 const initialFormData = {
   name: "",
   slug: "",
@@ -186,6 +203,7 @@ const initialFormData = {
   colors: [],
   sizes: [],
   specifications: [],
+  specificationGroups: [],
   keyFeatures: [],
   ram: [],
   variants: [],
@@ -219,8 +237,7 @@ export default function AddProductPage() {
   const [colorImage, setColorImage] = useState(null);
   const [colorImagePreview, setColorImagePreview] = useState("");
   const [size, setSize] = useState("");
-  const [specKey, setSpecKey] = useState("");
-  const [specValue, setSpecValue] = useState("");
+  const [newSpecCategory, setNewSpecCategory] = useState("");
   const [ramValue, setRamValue] = useState("");
   const [imagePreviews, setImagePreviews] = useState([]);
 
@@ -591,33 +608,82 @@ export default function AddProductPage() {
     }));
   };
 
-  const addSpecification = () => {
-    const key = specKey.trim();
-    const value = specValue.trim();
+  // ==============================
+  // SPECIFICATION GROUPS
+  // category (e.g. Body, Display, Memory) -> rows of { key, value }
+  // ==============================
+  const addSpecGroup = () => {
+    const category = newSpecCategory.trim();
+    if (!category) {
+      showReviewToast("Please enter a specification category name", 8000, "error");
+      return;
+    }
+    if (
+      formData.specificationGroups.some(
+        (group) => group.category.toLowerCase() === category.toLowerCase()
+      )
+    ) {
+      showReviewToast("This specification category already exists", 8000, "error");
+      return;
+    }
+    setFormData((prev) => ({
+      ...prev,
+      specificationGroups: [...prev.specificationGroups, { category, items: [] }],
+    }));
+    setNewSpecCategory("");
+  };
+
+  const removeSpecGroup = (groupIndex) => {
+    setFormData((prev) => ({
+      ...prev,
+      specificationGroups: prev.specificationGroups.filter((_, i) => i !== groupIndex),
+    }));
+  };
+
+  const moveSpecGroup = (groupIndex, direction) => {
+    setFormData((prev) => {
+      const target = groupIndex + direction;
+      if (target < 0 || target >= prev.specificationGroups.length) return prev;
+      const groups = [...prev.specificationGroups];
+      [groups[groupIndex], groups[target]] = [groups[target], groups[groupIndex]];
+      return { ...prev, specificationGroups: groups };
+    });
+  };
+
+  // returns true when the row was added (so the row inputs can be cleared)
+  const addSpecItem = (groupIndex, rawKey, rawValue) => {
+    const key = rawKey.trim();
+    const value = rawValue.trim();
     if (!key) {
       showReviewToast("Please enter specification name", 8000, "error");
-      return;
+      return false;
     }
     if (!value) {
       showReviewToast("Please enter specification value", 8000, "error");
-      return;
+      return false;
     }
-    if (formData.specifications.some((item) => item.key.toLowerCase() === key.toLowerCase())) {
-      showReviewToast("This specification already exists", 8000, "error");
-      return;
+    const group = formData.specificationGroups[groupIndex];
+    if (group?.items.some((item) => item.key.toLowerCase() === key.toLowerCase())) {
+      showReviewToast(`"${key}" already exists in ${group.category}`, 8000, "error");
+      return false;
     }
     setFormData((prev) => ({
       ...prev,
-      specifications: [...prev.specifications, { key, value }],
+      specificationGroups: prev.specificationGroups.map((g, i) =>
+        i === groupIndex ? { ...g, items: [...g.items, { key, value }] } : g
+      ),
     }));
-    setSpecKey("");
-    setSpecValue("");
+    return true;
   };
 
-  const removeSpecification = (index) => {
+  const removeSpecItem = (groupIndex, itemIndex) => {
     setFormData((prev) => ({
       ...prev,
-      specifications: prev.specifications.filter((_, i) => i !== index),
+      specificationGroups: prev.specificationGroups.map((g, i) =>
+        i === groupIndex
+          ? { ...g, items: g.items.filter((_, itemI) => itemI !== itemIndex) }
+          : g
+      ),
     }));
   };
 
@@ -728,8 +794,7 @@ export default function AddProductPage() {
     setColorName("");
     setColorCode("#000000");
     setSize("");
-    setSpecKey("");
-    setSpecValue("");
+    setNewSpecCategory("");
     setColorImage(null);
     setColorImagePreview("");
     setVariantColorName("");
@@ -763,6 +828,16 @@ export default function AddProductPage() {
       parseFloat(formData.discountPrice) >= parseFloat(formData.price)
     ) {
       showReviewToast("Discount price must be lower than price", 8000, "error");
+      return;
+    }
+
+    const emptyGroup = formData.specificationGroups.find((group) => group.items.length === 0);
+    if (emptyGroup) {
+      showReviewToast(
+        `Add at least one row to "${emptyGroup.category}" or remove the category`,
+        8000,
+        "error"
+      );
       return;
     }
 
@@ -807,6 +882,7 @@ export default function AddProductPage() {
       data.append("sizes", JSON.stringify(formData.sizes));
       data.append("ram", JSON.stringify(formData.ram));
       data.append("specifications", JSON.stringify(formData.specifications));
+      data.append("specificationGroups", JSON.stringify(formData.specificationGroups));
       data.append("variants", JSON.stringify(formData.variants));
       data.append("rating", String(rating));
       PRODUCT_FLAGS.forEach(({ name }) => {
@@ -2055,45 +2131,11 @@ export default function AddProductPage() {
           </Section>
 
           {/* ================= SPECIFICATIONS ================= */}
-          <Section title="Specifications" subtitle="Technical details & memory options">
+          <Section
+            title="Specifications"
+            subtitle="Group specifications by category (Body, Display, Memory, Main Camera...) — each category has its own name / value rows"
+          >
             <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-5">
-              <h3 className="mb-4 text-base font-semibold text-slate-800">Add Specification</h3>
-              <div className="grid gap-4 md:grid-cols-2">
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                    Specification Name
-                  </label>
-                  <input
-                    value={specKey}
-                    onChange={(e) => setSpecKey(e.target.value)}
-                    placeholder="e.g. Display Type"
-                    className="input-field"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                    Specification Value
-                  </label>
-                  <input
-                    value={specValue}
-                    onChange={(e) => setSpecValue(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        addSpecification();
-                      }
-                    }}
-                    placeholder="e.g. LTPO Super Retina XDR OLED, 120Hz"
-                    className="input-field"
-                  />
-                </div>
-              </div>
-              <button type="button" onClick={addSpecification} className="btn-primary mt-4">
-                + Add Specification
-              </button>
-            </div>
-
-            <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50/50 p-5">
               <h3 className="mb-1 text-base font-semibold text-slate-800">Memory / RAM</h3>
               <p className="mb-4 text-sm text-slate-500">You can add multiple memory variants</p>
               <div className="flex flex-col gap-3 md:flex-row">
@@ -2134,37 +2176,61 @@ export default function AddProductPage() {
               )}
             </div>
 
-            {formData.specifications.length > 0 && (
+            {/* Add category */}
+            <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50/50 p-5">
+              <h3 className="mb-1 text-base font-semibold text-slate-800">
+                Add Specification Category
+              </h3>
+              <p className="mb-4 text-sm text-slate-500">
+                First create a category, then add its name / value rows below it.
+              </p>
+              <div className="flex flex-col gap-3 md:flex-row">
+                <input
+                  list="spec-category-options"
+                  value={newSpecCategory}
+                  onChange={(e) => setNewSpecCategory(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addSpecGroup();
+                    }
+                  }}
+                  placeholder="e.g. Memory"
+                  className="input-field flex-1"
+                />
+                <datalist id="spec-category-options">
+                  {SPEC_CATEGORY_SUGGESTIONS.map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
+                <button type="button" onClick={addSpecGroup} className="btn-primary">
+                  + Add Category
+                </button>
+              </div>
+            </div>
+
+            {/* Added categories */}
+            {formData.specificationGroups.length > 0 && (
               <div className="mt-6">
                 <div className="mb-3 flex items-center justify-between">
-                  <h3 className="text-base font-semibold text-slate-800">Added Specifications</h3>
+                  <h3 className="text-base font-semibold text-slate-800">Specification Categories</h3>
                   <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-600">
-                    {formData.specifications.length} items
+                    {formData.specificationGroups.length} categories
                   </span>
                 </div>
-                <div className="overflow-hidden rounded-2xl border border-slate-200">
-                  <div className="divide-y divide-slate-200">
-                    {formData.specifications.map((item, index) => (
-                      <div
-                        key={`${item.key}-${index}`}
-                        className="grid grid-cols-1 md:grid-cols-[220px_1fr_auto] md:items-center"
-                      >
-                        <div className="bg-slate-50 px-4 py-4 font-medium text-slate-700">
-                          {item.key}
-                        </div>
-                        <div className="px-4 py-4 text-sm text-slate-600">{item.value}</div>
-                        <div className="px-4 py-3">
-                          <button
-                            type="button"
-                            onClick={() => removeSpecification(index)}
-                            className="rounded-lg px-3 py-2 text-sm font-medium text-red-500 transition hover:bg-red-50 hover:text-red-700"
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                <div className="space-y-4">
+                  {formData.specificationGroups.map((group, groupIndex) => (
+                    <SpecGroupEditor
+                      key={group.category.toLowerCase()}
+                      group={group}
+                      index={groupIndex}
+                      total={formData.specificationGroups.length}
+                      onMove={(direction) => moveSpecGroup(groupIndex, direction)}
+                      onRemoveGroup={() => removeSpecGroup(groupIndex)}
+                      onAddItem={(key, value) => addSpecItem(groupIndex, key, value)}
+                      onRemoveItem={(itemIndex) => removeSpecItem(groupIndex, itemIndex)}
+                    />
+                  ))}
                 </div>
               </div>
             )}
@@ -2903,6 +2969,133 @@ export default function AddProductPage() {
 // ======================================
 // REUSABLE COMPONENTS
 // ======================================
+
+// One specification category card: header + rows + "add row" inputs
+function SpecGroupEditor({
+  group,
+  index,
+  total,
+  onMove,
+  onRemoveGroup,
+  onAddItem,
+  onRemoveItem,
+}) {
+  const [itemKey, setItemKey] = useState("");
+  const [itemValue, setItemValue] = useState("");
+  const keyInputRef = useRef(null);
+
+  const submitItem = () => {
+    if (onAddItem(itemKey, itemValue)) {
+      setItemKey("");
+      setItemValue("");
+      keyInputRef.current?.focus();
+    }
+  };
+
+  return (
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      {/* Category header */}
+      <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3">
+        <div className="flex items-center gap-2">
+          <h4 className="font-semibold text-slate-900">{group.category}</h4>
+          <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-slate-500 ring-1 ring-slate-200">
+            {group.items.length} rows
+          </span>
+        </div>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onMove(-1)}
+            disabled={index === 0}
+            title="Move up"
+            className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-30"
+          >
+            ↑
+          </button>
+          <button
+            type="button"
+            onClick={() => onMove(1)}
+            disabled={index === total - 1}
+            title="Move down"
+            className="rounded-lg px-2.5 py-1.5 text-sm text-slate-500 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-30"
+          >
+            ↓
+          </button>
+          <button
+            type="button"
+            onClick={onRemoveGroup}
+            className="rounded-lg px-3 py-1.5 text-sm font-medium text-red-500 transition hover:bg-red-50 hover:text-red-700"
+          >
+            Remove category
+          </button>
+        </div>
+      </div>
+
+      {/* Rows */}
+      {group.items.length > 0 ? (
+        <div className="divide-y divide-slate-100">
+          {group.items.map((item, itemIndex) => (
+            <div
+              key={`${item.key}-${itemIndex}`}
+              className="grid grid-cols-1 md:grid-cols-[220px_1fr_auto] md:items-center"
+            >
+              <div className="px-4 py-3 text-sm font-medium text-slate-500">{item.key}</div>
+              <div className="px-4 py-3 text-sm text-slate-800">{item.value}</div>
+              <div className="px-4 py-2">
+                <button
+                  type="button"
+                  onClick={() => onRemoveItem(itemIndex)}
+                  className="rounded-lg px-3 py-2 text-sm font-medium text-red-500 transition hover:bg-red-50 hover:text-red-700"
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="px-4 py-4 text-sm text-amber-600">
+          No rows yet — add at least one name / value row below.
+        </p>
+      )}
+
+      {/* Add row */}
+      <div className="border-t border-slate-200 bg-slate-50/50 p-4">
+        <div className="grid gap-3 md:grid-cols-[220px_1fr_auto]">
+          <input
+            ref={keyInputRef}
+            value={itemKey}
+            onChange={(e) => setItemKey(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                submitItem();
+              }
+            }}
+            placeholder="Name (e.g. Internal)"
+            className="input-field"
+          />
+          <input
+            value={itemValue}
+            onChange={(e) => setItemValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                submitItem();
+              }
+            }}
+            placeholder="Value (e.g. 256GB 12GB RAM)"
+            className="input-field"
+          />
+          <button type="button" onClick={submitItem} className="btn-dark">
+            + Add Row
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Section({ title, subtitle, children }) {
   return (
     <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm md:p-7">

@@ -2,7 +2,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Urbanist } from "next/font/google";
@@ -11,6 +11,7 @@ import { useTheme } from "next-themes";
 import {
   LuChevronDown,
   LuChevronRight,
+  LuLogOut,
   LuMapPin,
   LuMenu,
   LuMoon,
@@ -27,7 +28,7 @@ import useStore from "./Componant/Layout/Store/store";
 const urbanist = Urbanist({ subsets: ["latin"] });
 
 const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
 
 const API_ORIGIN = API_URL.replace(/\/api\/?$/, "").replace(/\/+$/, "");
 
@@ -303,12 +304,6 @@ function DesktopDropdownItem({
         ? getSubChildCategories(item)
         : [];
 
-  const nextPath = {
-    ...path,
-    ...(level === 1 && { child: item.slug }),
-    ...(level === 2 && { subchild: item.slug }),
-  };
-
   return (
     <div className="border-b border-gray-100 last:border-0">
       <div className="flex items-center gap-2">
@@ -351,7 +346,11 @@ function DesktopDropdownItem({
               key={getId(child) || child.slug}
               item={child}
               level={level + 1}
-              path={nextPath}
+              path={{
+                ...path,
+                ...(level === 1 && { child: child.slug }),
+                ...(level === 2 && { subchild: child.slug }),
+              }}
               onNavigate={onNavigate}
             />
           ))}
@@ -369,13 +368,19 @@ const Heading = () => {
   const router = useRouter();
   const pathname = usePathname();
   const cart = useStore((state) => state.cart);
-  const user = useStore((state) => state.user);
 
-  const totalItems = cart?.length || 0;
 
   const { resolvedTheme, setTheme } = useTheme();
 
   const [mounted, setMounted] = useState(false);
+
+  // Server-এ cart খালি থাকে, তাই mount হওয়ার পরে count দেখানো হয় (hydration error এড়াতে)
+  const totalItems = mounted ? cart?.length || 0 : 0;
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [logoutLoading, setLogoutLoading] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
   const [tree, setTree] = useState(treeCache || []);
   const [treeLoading, setTreeLoading] = useState(!treeCache);
   const [treeError, setTreeError] = useState(false);
@@ -419,6 +424,10 @@ const Heading = () => {
         setIsFocused(false);
       }
 
+      if (!e.target.closest("[data-account]")) {
+        setAccountOpen(false);
+      }
+
       if (!e.target.closest("[data-category-nav]")) {
         setOpenNavId(null);
       }
@@ -430,6 +439,134 @@ const Heading = () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, []);
+
+  /* =========================================
+     CLOSE MENUS ON ROUTE CHANGE
+  ========================================= */
+
+  useEffect(() => {
+    setMobileOpen(false);
+    setExploreOpen(false);
+    setOpenNavId(null);
+    setIsFocused(false);
+    setAccountOpen(false);
+    setLogoutError("");
+  }, [pathname]);
+
+  // Mobile drawer খোলা থাকলে পেছনের page scroll বন্ধ
+  useEffect(() => {
+    if (!mobileOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [mobileOpen]);
+
+  /* =========================================
+     FETCH LOGGED-IN USER
+     Session cookie is sent with credentials
+  ========================================= */
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const fetchCurrentUser = async () => {
+      setAuthLoading(true);
+
+      try {
+        const response = await fetch(
+          `${API_URL.replace(/\/+$/, "")}/auth/me`,
+          {
+            method: "GET",
+            credentials: "include",
+            headers: {
+              Accept: "application/json",
+            },
+            cache: "no-store",
+            signal: controller.signal,
+          }
+        );
+
+        if (response.status === 401 || response.status === 403) {
+          setCurrentUser(null);
+          return;
+        }
+
+        const data = await response.json();
+
+        if (!response.ok || data?.success === false) {
+          setCurrentUser(null);
+          return;
+        }
+
+        // Supports { user }, { data: { user } }, and { data: user }.
+        // user: null আসলে সেটাকে logged out ধরা হয়
+        let loggedInUser = data?.data;
+
+        if (data?.user !== undefined) {
+          loggedInUser = data.user;
+        } else if (data?.data?.user !== undefined) {
+          loggedInUser = data.data.user;
+        }
+
+        setCurrentUser(loggedInUser || null);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error("Current user fetch error:", error);
+          setCurrentUser(null);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setAuthLoading(false);
+        }
+      }
+    };
+
+    fetchCurrentUser();
+
+    return () => controller.abort();
+  }, [pathname]);
+
+  /* =========================================
+     LOGOUT  (POST /auth/logout)
+  ========================================= */
+
+  const handleLogout = async () => {
+    if (logoutLoading) return;
+
+    setLogoutLoading(true);
+    setLogoutError("");
+
+    try {
+      const response = await fetch(
+        `${API_URL.replace(/\/+$/, "")}/auth/logout`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: { Accept: "application/json" },
+        }
+      );
+
+      // 401 মানে session আগেই শেষ, তাই এটাকেও logout ধরা হয়
+      if (!response.ok && response.status !== 401) {
+        throw new Error(`Logout failed: ${response.status}`);
+      }
+
+      setCurrentUser(null);
+      setAccountOpen(false);
+      setMobileOpen(false);
+      router.push("/");
+      router.refresh();
+    } catch (error) {
+      console.error("Logout error:", error);
+      setLogoutError("Logout failed. Please try again.");
+    } finally {
+      setLogoutLoading(false);
+    }
+  };
 
   /* =========================================
      FETCH CATEGORY TREE
@@ -524,6 +661,10 @@ const Heading = () => {
           }),
         ]);
 
+        if (searchData?.success === false) {
+          throw new Error(searchData?.message || "Search failed");
+        }
+
         const categoryNames = new Map(
           categories.map((category) => [getId(category), category.name])
         );
@@ -599,23 +740,26 @@ const Heading = () => {
     searchLoading || search.trim() !== debouncedSearch.trim();
 
   /* =========================================
-     SEARCH SUBMIT
+     PRODUCT LINK + SEARCH SUBMIT
   ========================================= */
-const getProductHref = (product) => {
-  const slug = product.slug || product.id;
 
-  const baseHref = `/products/${encodeURIComponent(slug)}`;
+  const getProductHref = (product) => {
+    const slug = product.slug || product.id;
 
-  const validFromPath =
-    /^\/(brands|categories)(\/[A-Za-z0-9_-]+)*\/?$/.test(pathname)
-      ? pathname
-      : "";
+    const baseHref = `/products/${encodeURIComponent(slug)}`;
 
-  return validFromPath
-    ? `${baseHref}?from=${encodeURIComponent(validFromPath)}`
-    : baseHref;
-};
+    // search পেজে থাকলে query সহ পাথ পাঠানো হয়
+    const validFromPath =
+      pathname === "/search"
+        ? `${pathname}${window.location.search}`
+        : /^\/(brands|categories)(\/[A-Za-z0-9_-]+)*\/?$/.test(pathname)
+          ? pathname
+          : "";
 
+    return validFromPath
+      ? `${baseHref}?from=${encodeURIComponent(validFromPath)}`
+      : baseHref;
+  };
 
   const submitSearch = (e) => {
     e.preventDefault();
@@ -625,7 +769,9 @@ const getProductHref = (product) => {
     if (!query) return;
 
     setIsFocused(false);
-    router.push(`/Shop?search=${encodeURIComponent(query)}`);
+    // Enter-এর পর input থেকে focus সরানো (mobile keyboard বন্ধ হবে)
+    e.currentTarget.querySelector("input")?.blur();
+    router.push(`/search?search=${encodeURIComponent(query)}`);
   };
 
   const isDark = mounted && resolvedTheme === "dark";
@@ -755,10 +901,10 @@ const getProductHref = (product) => {
                       {displayedProducts.slice(0, 12).map((product) => (
                         <Link
                           key={product.id}
-  href={getProductHref(product)}
-  onClick={() => {
-    setSearch("");
-    setIsFocused(false);
+                          href={getProductHref(product)}
+                          onClick={() => {
+                            setSearch("");
+                            setIsFocused(false);
                           }}
                           className="flex flex-col rounded-xl border border-gray-100 p-2 transition hover:shadow-md"
                         >
@@ -801,12 +947,12 @@ const getProductHref = (product) => {
 
                   {displayedProducts.length > 0 && (
                     <Link
-                      href={`/Shop?search=${encodeURIComponent(search.trim())}`}
+                      href={`/search?search=${encodeURIComponent(search.trim())}`}
                       onClick={() => setIsFocused(false)}
                       className="mt-3 block rounded-lg bg-gray-50 py-2.5 text-center text-sm font-semibold text-[#b07d3c] hover:bg-[#f3e6d4]"
                     >
                       View all results
-                      {searchMeta.total > displayedProducts.length
+                      {searchMeta.total > Math.min(displayedProducts.length, 12)
                         ? ` (${searchMeta.total})`
                         : ""}
                     </Link>
@@ -831,24 +977,109 @@ const getProductHref = (product) => {
      ACCOUNT BUTTON
   ========================================= */
 
-  const accountButton = (size) => (
-    <Link
-      href={user ? "/Profile" : "/Login"}
-      aria-label={user ? "Profile" : "Login"}
-      title={user?.name || "Login"}
-      className={`${iconBtn} ${size}`}
-    >
-      {user?.image ? (
-        <img
-          src={user.image}
-          alt={user.name || "Profile"}
-          className="h-9 w-9 rounded-full object-cover"
-        />
-      ) : (
-        <LuUserRound size={23} strokeWidth={1.7} />
-      )}
-    </Link>
-  );
+  const accountButton = (size) => {
+    const userName =
+      currentUser?.fullName ||
+      currentUser?.name ||
+      currentUser?.username ||
+      "";
+
+    const rawImage = [
+      currentUser?.image,
+      currentUser?.avatar,
+      currentUser?.profileImage,
+    ]
+      .map((image) =>
+        typeof image === "string" ? image : image?.url || image?.secure_url
+      )
+      .find(Boolean);
+
+    const userImage = rawImage ? resolveImage(rawImage) : "";
+
+    const initial = userName.trim().charAt(0).toUpperCase();
+
+    const avatar = userImage ? (
+      <img
+        src={userImage}
+        alt={userName || "Profile"}
+        className="h-9 w-9 rounded-full object-cover"
+      />
+    ) : currentUser ? (
+      <span className="grid h-9 w-9 place-items-center rounded-full bg-[#6b3b0a] text-sm font-bold text-white">
+        {initial || "U"}
+      </span>
+    ) : (
+      <LuUserRound size={23} strokeWidth={1.7} />
+    );
+
+    // Logged out: সরাসরি login page
+    if (!currentUser) {
+      return (
+        <Link
+          href="/auth/login"
+          aria-label={authLoading ? "Checking account" : "Login"}
+          title={authLoading ? "Loading account..." : "Login / Register"}
+          className={`${iconBtn} ${size}`}
+        >
+          {avatar}
+        </Link>
+      );
+    }
+
+    // Logged in: profile + logout menu
+    return (
+      <div data-account className="relative shrink-0">
+        <button
+          type="button"
+          onClick={() => setAccountOpen((value) => !value)}
+          aria-label={`Account: ${userName || "Profile"}`}
+          aria-expanded={accountOpen}
+          title={userName || "My Account"}
+          className={`${iconBtn} ${size}`}
+        >
+          {avatar}
+        </button>
+
+        {accountOpen && (
+          <div className="absolute right-0 top-full z-[70] mt-2 w-56 overflow-hidden rounded-xl border border-gray-100 bg-white text-gray-800 shadow-2xl">
+            <div className="border-b border-gray-100 px-4 py-3">
+              <p className="truncate text-sm font-bold">
+                {userName || "My Account"}
+              </p>
+              <p className="truncate text-xs text-gray-500">
+                {currentUser.email || currentUser.phone}
+              </p>
+            </div>
+
+            <Link
+              href="/Profile"
+              onClick={() => setAccountOpen(false)}
+              className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-gray-50"
+            >
+              <LuUserRound size={17} />
+              My Profile
+            </Link>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={logoutLoading}
+              className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-red-600 hover:bg-red-50 disabled:opacity-60"
+            >
+              <LuLogOut size={17} />
+              {logoutLoading ? "Logging out..." : "Logout"}
+            </button>
+
+            {logoutError && (
+              <p role="alert" className="px-4 pb-3 text-xs text-red-500">
+                {logoutError}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   /* =========================================
      CART BUTTON
@@ -874,17 +1105,23 @@ const getProductHref = (product) => {
      DESKTOP NAV ITEM
   ========================================= */
 
-  const renderNavItem = (main) => {
+  const renderNavItem = (main, index) => {
     const id = getId(main);
     const isOpen = String(openNavId) === id;
     const subCategories = getSubCategories(main);
+    // শেষের দিকের dropdown screen-এর বাইরে যেন না যায়
+    const alignRight = index > 2 && index >= navItems.length - 3;
 
     return (
       <li
         key={id || main.slug}
         className="relative flex h-full shrink-0 items-center"
-        onMouseEnter={() => setOpenNavId(id)}
-        onMouseLeave={() => setOpenNavId(null)}
+        onPointerEnter={(e) => {
+          if (e.pointerType === "mouse") setOpenNavId(id);
+        }}
+        onPointerLeave={(e) => {
+          if (e.pointerType === "mouse") setOpenNavId(null);
+        }}
       >
         <div className="flex h-full items-center">
           <Link
@@ -914,8 +1151,9 @@ const getProductHref = (product) => {
 
         {isOpen && subCategories.length > 0 && (
           <div
-            className="absolute left-0 top-full z-[60] w-[310px] max-h-[480px] overflow-y-auto rounded-xl border border-gray-100 bg-white p-4 text-gray-800 shadow-2xl"
-            onMouseEnter={() => setOpenNavId(id)}
+            className={`absolute top-full z-[60] w-[310px] max-h-[480px] overflow-y-auto rounded-xl border border-gray-100 bg-white p-4 text-gray-800 shadow-2xl ${
+              alignRight ? "right-0" : "left-0"
+            }`}
           >
             <div className="mb-3 flex items-center justify-between border-b border-gray-100 pb-3">
               <Link
@@ -958,36 +1196,12 @@ const getProductHref = (product) => {
   ========================================= */
 
   const renderExploreContent = () => {
-    if (!activeCategory) {
-      return (
-        <p className="text-sm text-gray-400">
-          No categories available.
-        </p>
-      );
-    }
-
-    const brands = Array.isArray(activeCategory.brands)
+    const brands = Array.isArray(activeCategory?.brands)
       ? activeCategory.brands
       : [];
 
     return (
       <div>
-        <div className="mb-6 flex items-center justify-between">
-          <div>
-            <h3 className="text-lg font-bold text-gray-900">
-              Explore Brands
-            </h3>
-
-            <p className="mt-1 text-xs text-gray-500">
-              {activeCategory.name} — Choose your favorite brand
-            </p>
-          </div>
-
-          <span className="text-xs text-gray-400">
-            {brands.length} Brands
-          </span>
-        </div>
-
         {brands.length > 0 ? (
           <div className="grid grid-cols-3 gap-4 sm:grid-cols-4 lg:grid-cols-5">
             {brands.map((brand) => (
@@ -1034,7 +1248,9 @@ const getProductHref = (product) => {
 
   return (
     <header
-      className={`${urbanist.className} relative z-40 w-full rounded-b-[20px] bg-[linear-gradient(to_bottom,#5d5953_0%,#3a3735_30%,#1b1a1a_58%,#0a0a0a_78%)] text-white`}
+      className={`${urbanist.className} relative ${
+        mobileOpen ? "z-[100]" : "z-40"
+      } w-full rounded-b-[20px] bg-[linear-gradient(to_bottom,#5d5953_0%,#3a3735_30%,#1b1a1a_58%,#0a0a0a_78%)] text-white`}
     >
       {/* DESKTOP HEADER */}
 

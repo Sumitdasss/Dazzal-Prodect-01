@@ -292,9 +292,11 @@ export default function AddProductPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  // Description sections
+  // Description builder
   const [sectionTitle, setSectionTitle] = useState("");
   const [sectionDescription, setSectionDescription] = useState("");
+  const [sectionEditorKey, setSectionEditorKey] = useState(0);
+  const [sectionImageKey, setSectionImageKey] = useState(0);
   const [sectionImage, setSectionImage] = useState(null);
   const [sectionImagePreview, setSectionImagePreview] = useState("");
 
@@ -333,12 +335,25 @@ export default function AddProductPage() {
     e.target.value = "";
   };
 
+  const clearSectionImage = () => {
+    if (sectionImagePreview) URL.revokeObjectURL(sectionImagePreview);
+    setSectionImage(null);
+    setSectionImagePreview("");
+    setSectionImageKey((k) => k + 1);
+  };
+
+  const isRichTextEmpty = (html = "") =>
+    !String(html)
+      .replace(/<(?!img)[^>]*>/gi, "")
+      .replace(/&nbsp;/gi, " ")
+      .trim();
+
   const addDescriptionSection = () => {
     if (!sectionTitle.trim()) {
       showReviewToast("Please enter a heading", 8000, "error");
       return;
     }
-    if (!sectionDescription.trim()) {
+    if (isRichTextEmpty(sectionDescription)) {
       showReviewToast("Please enter a description", 8000, "error");
       return;
     }
@@ -348,7 +363,7 @@ export default function AddProductPage() {
         ...prev.descriptionSections,
         {
           title: sectionTitle.trim(),
-          description: sectionDescription.trim(),
+          description: sectionDescription,
           imageFile: sectionImage,
           imagePreview: sectionImagePreview,
         },
@@ -356,8 +371,11 @@ export default function AddProductPage() {
     }));
     setSectionTitle("");
     setSectionDescription("");
+    setSectionEditorKey((k) => k + 1);
+    // preview URL list-এ চলে গেছে, তাই revoke না করে শুধু state খালি করছি
     setSectionImage(null);
     setSectionImagePreview("");
+    setSectionImageKey((k) => k + 1);
   };
 
   const removeDescriptionSection = (index) => {
@@ -366,7 +384,9 @@ export default function AddProductPage() {
       if (section?.imagePreview) URL.revokeObjectURL(section.imagePreview);
       return {
         ...prev,
-        descriptionSections: prev.descriptionSections.filter((_, i) => i !== index),
+        descriptionSections: prev.descriptionSections.filter(
+          (_, i) => i !== index
+        ),
       };
     });
   };
@@ -554,6 +574,13 @@ export default function AddProductPage() {
         (c) =>
           c.name.toLowerCase() === String(colorNameValue).toLowerCase()
       );
+      // একটা color একটা image-এই assign করা যাবে
+      const usedByOther = (prev.imageColors || []).some(
+        (m) =>
+          m.imageIndex !== imageIndex &&
+          m.colorName?.toLowerCase() === String(colorNameValue).toLowerCase()
+      );
+      if (colorNameValue && usedByOther) return prev;
       const without = (prev.imageColors || []).filter(
         (m) => m.imageIndex !== imageIndex
       );
@@ -860,6 +887,13 @@ export default function AddProductPage() {
     });
     setSubCategories([]);
     setChildCategories([]);
+    formData.descriptionSections.forEach(
+      (sec) => sec.imagePreview && URL.revokeObjectURL(sec.imagePreview)
+    );
+    clearSectionImage();
+    setSectionTitle("");
+    setSectionDescription("");
+    setSectionEditorKey((k) => k + 1);
     setColorName("");
     setColorCode("#000000");
     setSize("");
@@ -918,13 +952,13 @@ export default function AddProductPage() {
       data.append("slug", formData.slug);
       data.append("description", formData.description);
 
-      const sectionsMetadata = formData.descriptionSections.map(
-        (section, index) => ({
-          title: section.title,
-          description: section.description,
-          imageIndex: section.imageFile ? index : null,
-        })
-      );
+      // imageIndex = descriptionSectionImages array-র ভেতরের position
+      let imageCounter = 0;
+      const sectionsMetadata = formData.descriptionSections.map((section) => ({
+        title: section.title,
+        description: section.description,
+        imageIndex: section.imageFile ? imageCounter++ : null,
+      }));
       data.append("descriptionSections", JSON.stringify(sectionsMetadata));
       formData.descriptionSections.forEach((section) => {
         if (section.imageFile)
@@ -1933,11 +1967,21 @@ export default function AddProductPage() {
                             className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
                           >
                             <option value="">No color mapping</option>
-                            {formData.colors.map((c) => (
-                              <option key={c.name} value={c.name}>
-                                {c.name}
-                              </option>
-                            ))}
+                            {formData.colors
+                              .filter(
+                                (c) =>
+                                  !(formData.imageColors || []).some(
+                                    (m) =>
+                                      m.imageIndex !== index &&
+                                      m.colorName?.toLowerCase() ===
+                                        c.name.toLowerCase()
+                                  )
+                              )
+                              .map((c) => (
+                                <option key={c.name} value={c.name}>
+                                  {c.name}
+                                </option>
+                              ))}
                           </select>
                         </div>
                       )}
@@ -2205,84 +2249,99 @@ export default function AddProductPage() {
             </div>
           </Section>
 
-          {/* ================= DESCRIPTION SECTIONS (image সহ — আগের মতো) ================= */}
+          {/* ================= PRODUCT DESCRIPTION BUILDER ================= */}
           <Section
-            title="Description Sections"
-            subtitle="Optional rich blocks with image"
+            title="Product Description Builder"
+            subtitle="Add headings, rich text and images for each section"
           >
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-5">
               <Input
-                label="Section Title"
+                label="Section Heading"
                 value={sectionTitle}
                 onChange={(e) => setSectionTitle(e.target.value)}
-                placeholder="Design"
+                placeholder="e.g. Pro Camera System"
               />
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                  Section Image (optional)
+
+              <div className="mt-5">
+                <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+                  Section Description
                 </label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleSectionImageChange}
+                <RichTextEditor
+                  key={sectionEditorKey}
+                  value={sectionDescription}
+                  onChange={(html) => setSectionDescription(html)}
                 />
-                {sectionImagePreview && (
-                  <img
-                    src={sectionImagePreview}
-                    alt="section"
-                    className="mt-2 h-20 rounded-lg object-cover"
+              </div>
+
+              <div className="mt-5">
+                <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+                  Section Image (Optional)
+                </label>
+                <div className="rounded-xl border border-dashed border-slate-300 bg-white p-3">
+                  <input
+                    key={sectionImageKey}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleSectionImageChange}
+                    className="block w-full text-sm text-slate-600 file:mr-4 file:cursor-pointer file:rounded-lg file:border-0 file:bg-indigo-50 file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100"
                   />
+                </div>
+                {sectionImagePreview && (
+                  <div className="mt-3 flex items-center gap-3">
+                    <img
+                      src={sectionImagePreview}
+                      alt="section"
+                      className="h-20 rounded-lg object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={clearSectionImage}
+                      className="text-xs font-medium text-red-500 hover:text-red-700"
+                    >
+                      Remove image
+                    </button>
+                  </div>
                 )}
               </div>
+
+              <button
+                type="button"
+                onClick={addDescriptionSection}
+                className="btn-primary mt-5"
+              >
+                + Add Description Section
+              </button>
             </div>
-            <div className="mt-3">
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                Section Description
-              </label>
-              <textarea
-                value={sectionDescription}
-                onChange={(e) => setSectionDescription(e.target.value)}
-                rows={3}
-                className="input-field resize-none"
-                placeholder="Details..."
-              />
-            </div>
-            <button
-              type="button"
-              onClick={addDescriptionSection}
-              className="btn-primary mt-3"
-            >
-              + Add Section
-            </button>
 
             {formData.descriptionSections.length > 0 && (
-              <div className="mt-4 space-y-3">
+              <div className="mt-5 space-y-3">
                 {formData.descriptionSections.map((sec, i) => (
                   <div
                     key={`${sec.title}-${i}`}
                     className="flex items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4"
                   >
-                    <div className="flex gap-3">
+                    <div className="flex min-w-0 flex-1 gap-3">
                       {sec.imagePreview && (
                         <img
                           src={sec.imagePreview}
                           alt={sec.title}
-                          className="h-16 w-16 rounded-lg object-cover"
+                          className="h-16 w-16 shrink-0 rounded-lg object-cover"
                         />
                       )}
-                      <div>
+                      <div className="min-w-0">
                         <p className="font-semibold text-slate-800">
                           {sec.title}
                         </p>
-                        <p className="mt-1 line-clamp-2 text-sm text-slate-600">
-                          {sec.description}
-                        </p>
+                        <div
+                          className="prose prose-sm mt-1 max-h-24 max-w-none overflow-hidden text-sm text-slate-600"
+                          dangerouslySetInnerHTML={{ __html: sec.description }}
+                        />
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => removeDescriptionSection(i)}
-                      className="text-sm font-medium text-red-500"
+                      className="text-sm font-medium text-red-500 hover:text-red-700"
                     >
                       Remove
                     </button>

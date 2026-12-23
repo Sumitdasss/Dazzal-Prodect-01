@@ -18,6 +18,7 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL;
 const API_ORIGIN = API_BASE?.replace(/\/api\/?$/, "") || "";
 const CATEGORY_BASE = "/categories";
 const PAGE_SIZE = 12;
+const SEARCH_LIMIT = 200;
 const BRAND_COLOR = "#6b3b0a";
 
 const CHILD_KEYS = [
@@ -438,6 +439,49 @@ async function fetchProducts(categorySlug) {
   return normalizeProductList(json);
 }
 
+// Search results (header-এর dropdown যে API ব্যবহার করে, সেটাই)
+async function fetchSearchResults(query, signal) {
+  const url = new URL(`${API_BASE}/products/search/smart`);
+  url.searchParams.set("search", query);
+  url.searchParams.set("limit", String(SEARCH_LIMIT));
+
+  const response = await fetch(url.toString(), {
+    method: "GET",
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+    signal,
+  });
+
+  if (!response.ok) throw new Error("Search failed");
+
+  const json = await response.json();
+
+  return {
+    products: normalizeProductList(json),
+    didYouMean: json?.didYouMean || "",
+    matchedCategories: Array.isArray(json?.matchedCategories)
+      ? json.matchedCategories
+      : [],
+  };
+}
+
+// Search result-এর product থেকে brand list বানানো
+function collectProductBrands(products) {
+  const brandMap = new Map();
+
+  products.forEach((product) => {
+    const name = getBrandName(product.brand);
+    const slug = getProductBrandSlug(product);
+    // শুধু ObjectId আসলে সেটা brand নাম হিসেবে দেখাবে না
+    if (!name || !slug || /^[a-f0-9]{24}$/i.test(name)) return;
+    if (!brandMap.has(slug)) brandMap.set(slug, { name, slug });
+  });
+
+  return [...brandMap.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+const searchHref = (query) => `/search?search=${encodeURIComponent(query)}`;
+
 // =====================================================
 // SMALL UI COMPONENTS
 // =====================================================
@@ -611,7 +655,7 @@ function PriceInput({ label, value, onCommit, disabled }) {
 const BADGE_STYLES =
   "rounded-full bg-[#4a2a08] px-1.5 py-0.5 text-[8px] font-semibold text-white sm:px-2.5 sm:py-1 sm:text-[9px]";
 
-function ProductCard({ product }) {
+function ProductCard({ product, fromPath = "" }) {
   const pathname = usePathname();
 
   const stock = totalStock(product);
@@ -624,11 +668,11 @@ function ProductCard({ product }) {
   const baseHref = `/products/${encodeURIComponent(slug)}`;
 
   // বর্তমান Category অথবা Brand পেজের pathname সংরক্ষণ
-  const validFromPath = /^\/(brands|categories)(\/[A-Za-z0-9_-]+)*\/?$/.test(
-    pathname
-  )
-    ? pathname
-    : "";
+  const validFromPath =
+    fromPath ||
+    (/^\/(brands|categories)(\/[A-Za-z0-9_-]+)*\/?$/.test(pathname)
+      ? pathname
+      : "");
 
   const productHref = validFromPath
     ? `${baseHref}?from=${encodeURIComponent(validFromPath)}`
@@ -811,7 +855,17 @@ export default function CategoryView({
   categorySlug: slug,
   parentCategorySlug = "",
   brandSlug = "",
+  searchQuery, // এটা দিলে পেজটা search result পেজ হিসেবে চলবে
 }) {
+  const isSearch = typeof searchQuery === "string";
+  const query = isSearch ? searchQuery.trim() : "";
+
+  const [searchInfo, setSearchInfo] = useState({
+    query: null,
+    didYouMean: "",
+    matchedCategories: [],
+  });
+
   const [tree, setTree] = useState([]);
   const [treeLoading, setTreeLoading] = useState(true);
   const [treeError, setTreeError] = useState("");
@@ -830,6 +884,9 @@ export default function CategoryView({
 
   // Load Category Tree
   useEffect(() => {
+    // Search পেজে category tree লাগে না
+    if (isSearch) return;
+
     let cancelled = false;
 
     async function loadTree() {
@@ -852,7 +909,7 @@ export default function CategoryView({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isSearch]);
 
   const current = useMemo(
     () => findBySlug(tree, slug, parentCategorySlug),
@@ -866,8 +923,11 @@ export default function CategoryView({
   // Brand Data
   const mainCategoryNode = path[0] || node;
   const brandList = useMemo(
-    () => collectCategoryBrands(mainCategoryNode),
-    [mainCategoryNode]
+    () =>
+      isSearch
+        ? collectProductBrands(products)
+        : collectCategoryBrands(mainCategoryNode),
+    [isSearch, products, mainCategoryNode]
   );
   const selectedBrand = useMemo(
     () => brandList.find((b) => b.slug === selectedBrandSlug) || null,
@@ -878,8 +938,51 @@ export default function CategoryView({
   // Banners
   const banners = useMemo(() => resolveBanners(node), [node]);
 
-  // Load Products
+  // Load Search Results
   useEffect(() => {
+    if (!isSearch) return;
+
+    const controller = new AbortController();
+
+    async function loadResults() {
+      setProductError("");
+      setProducts([]);
+
+      if (!query) {
+        setSearchInfo({ query, didYouMean: "", matchedCategories: [] });
+        setProductsLoading(false);
+        return;
+      }
+
+      setProductsLoading(true);
+
+      try {
+        const result = await fetchSearchResults(query, controller.signal);
+        if (controller.signal.aborted) return;
+        setProducts(result.products.filter((p) => p?.isActive !== false));
+        setSearchInfo({
+          query,
+          didYouMean: result.didYouMean,
+          matchedCategories: result.matchedCategories,
+        });
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        console.error("Search API error:", error);
+        setProductError(error.message || "Search failed");
+        setSearchInfo({ query, didYouMean: "", matchedCategories: [] });
+      }
+
+      setProductsLoading(false);
+    }
+
+    loadResults();
+    return () => controller.abort();
+  }, [isSearch, query]);
+
+  // Load Category Products
+  useEffect(() => {
+    if (isSearch) return;
+
     if (!node?.slug) {
       setProducts([]);
       setProductsLoading(false);
@@ -912,7 +1015,7 @@ export default function CategoryView({
     return () => {
       cancelled = true;
     };
-  }, [node?._id, node?.slug, parentCategorySlug]);
+  }, [isSearch, node?._id, node?.slug, parentCategorySlug]);
 
   // Reset filters on route change
   useEffect(() => {
@@ -921,7 +1024,7 @@ export default function CategoryView({
     setSort("default");
     setVisible(PAGE_SIZE);
     setMobileFilter(false);
-  }, [slug, brandSlug]);
+  }, [slug, brandSlug, query]);
 
   // Base products
   const base = useMemo(
@@ -1135,8 +1238,12 @@ export default function CategoryView({
 
   const noPriceData = options.maxPrice === 0;
 
+  // নতুন query-র result আসার আগে "পাওয়া যায়নি" যেন না দেখায়
+  const loading =
+    productsLoading || (isSearch && searchInfo.query !== query);
+
   // Loading / Error
-  if (treeLoading) {
+  if (!isSearch && treeLoading) {
     return (
       <main className="mx-auto max-w-[1300px] px-4 py-12 text-center text-sm text-gray-500 sm:px-5 sm:py-16 sm:text-base md:py-20">
         Loading categories...
@@ -1144,7 +1251,7 @@ export default function CategoryView({
     );
   }
 
-  if (treeError || !node) {
+  if (!isSearch && (treeError || !node)) {
     return (
       <main className="mx-auto max-w-[1300px] px-4 py-12 text-center sm:px-5 sm:py-16 md:py-20">
         <p className="text-sm text-red-500 sm:text-base">
@@ -1173,6 +1280,23 @@ export default function CategoryView({
                   className="text-[11px] text-gray-600 hover:text-[#6b3b0a] sm:text-xs"
                 >
                   {child.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </FilterSection>
+      )}
+
+      {isSearch && searchInfo.matchedCategories.length > 0 && (
+        <FilterSection title="Related Categories">
+          <ul className="space-y-1.5 px-1 sm:space-y-2">
+            {searchInfo.matchedCategories.map((category) => (
+              <li key={`${category.level}-${category.slug}`}>
+                <Link
+                  href={`${CATEGORY_BASE}/${category.slug}`}
+                  className="text-[11px] text-gray-600 hover:text-[#6b3b0a] sm:text-xs"
+                >
+                  {category.name}
                 </Link>
               </li>
             ))}
@@ -1374,9 +1498,15 @@ export default function CategoryView({
             Home
           </Link>
           <span>›</span>
-          <Link href={CATEGORY_BASE} className="hover:text-black">
-            Categories
-          </Link>
+          {isSearch ? (
+            <span className="font-medium text-black">
+              Search{query ? `: "${query}"` : ""}
+            </span>
+          ) : (
+            <Link href={CATEGORY_BASE} className="hover:text-black">
+              Categories
+            </Link>
+          )}
           {path.map((item, index) => (
             <span
               key={item._id || item.slug}
@@ -1442,8 +1572,21 @@ export default function CategoryView({
           <div className="min-w-0">
             <h1 className="sr-only">
               {brandName ? `${brandName} ` : ""}
-              {node.name}
+              {isSearch ? `Search results for ${query}` : node.name}
             </h1>
+
+            {isSearch && !loading && searchInfo.didYouMean && (
+              <p className="mb-3 text-xs text-gray-500 sm:text-sm">
+                Did you mean{" "}
+                <Link
+                  href={searchHref(searchInfo.didYouMean)}
+                  className="font-semibold text-[#6b3b0a] underline"
+                >
+                  {searchInfo.didYouMean}
+                </Link>
+                ?
+              </p>
+            )}
 
             {/* Banner */}
             {banners.length > 0 && (
@@ -1507,18 +1650,31 @@ export default function CategoryView({
               </section>
             )}
 
-            {/* Top Selling */}
-            <ProductSlider title="Top Selling" products={topSelling} />
+            {!isSearch && (
+              <>
+                {/* Top Selling */}
+                <ProductSlider title="Top Selling" products={topSelling} />
 
-            {/* Trending */}
-            <ProductSlider title="Trending" products={trending} dark />
+                {/* Trending */}
+                <ProductSlider title="Trending" products={trending} dark />
+              </>
+            )}
 
             {/* All Products */}
             <section>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-4 sm:gap-3">
                 <h2 className="text-base font-bold text-gray-900 sm:text-lg md:text-xl">
-                  All {brandName ? `${brandName} ` : ""}
-                  {node.name}{" "}
+                  {isSearch ? (
+                    <>
+                      {brandName ? `${brandName} ` : ""}
+                      {query ? `Results for "${query}"` : "Search"}
+                    </>
+                  ) : (
+                    <>
+                      All {brandName ? `${brandName} ` : ""}
+                      {node.name}
+                    </>
+                  )}{" "}
                   <span className="text-xs font-normal text-gray-400 sm:text-sm">
                     ({filtered.length})
                   </span>
@@ -1532,7 +1688,9 @@ export default function CategoryView({
                   }}
                   className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-[11px] text-gray-700 outline-none sm:px-3 sm:py-2 sm:text-xs"
                 >
-                  <option value="default">Default</option>
+                  <option value="default">
+                    {isSearch ? "Relevance" : "Default"}
+                  </option>
                   <option value="newest">Newest</option>
                   <option value="price-asc">Price: Low to High</option>
                   <option value="price-desc">Price: High to Low</option>
@@ -1540,7 +1698,7 @@ export default function CategoryView({
                 </select>
               </div>
 
-              {productsLoading && (
+              {loading && (
                 <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-4">
                   {[1, 2, 3, 4].map((item) => (
                     <PlaceholderCard key={item} />
@@ -1548,7 +1706,7 @@ export default function CategoryView({
                 </div>
               )}
 
-              {!productsLoading && productError && (
+              {!loading && productError && (
                 <div className="rounded-xl bg-white px-3 py-8 text-center sm:rounded-2xl sm:px-4 sm:py-12">
                   <p className="text-xs text-red-500 sm:text-sm">{productError}</p>
                   <p className="mt-1.5 text-[10px] text-gray-400 sm:mt-2 sm:text-xs">
@@ -1557,17 +1715,23 @@ export default function CategoryView({
                 </div>
               )}
 
-              {!productsLoading && !productError && filtered.length === 0 && (
+              {!loading && !productError && filtered.length === 0 && (
                 <div className="rounded-xl bg-white py-10 text-center text-xs text-gray-400 sm:rounded-2xl sm:py-16 sm:text-sm">
-                  কোনো প্রোডাক্ট পাওয়া যায়নি
+                  {isSearch && !query
+                    ? "কিছু লিখে সার্চ করুন"
+                    : "কোনো প্রোডাক্ট পাওয়া যায়নি"}
                 </div>
               )}
 
-              {!productsLoading && filtered.length > 0 && (
+              {!loading && filtered.length > 0 && (
                 <>
                   <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-4">
                     {filtered.slice(0, visible).map((product) => (
-                      <ProductCard key={product._id} product={product} />
+                      <ProductCard
+                        key={product._id}
+                        product={product}
+                        fromPath={isSearch ? searchHref(query) : ""}
+                      />
                     ))}
                   </div>
 

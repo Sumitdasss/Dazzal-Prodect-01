@@ -23,7 +23,7 @@ import {
   LuX,
 } from "react-icons/lu";
 
-import useStore from "./Componant/Layout/Store/store";
+import useStore from "../Data/store";
 
 const urbanist = Urbanist({ subsets: ["latin"] });
 
@@ -1058,6 +1058,14 @@ const Heading = () => {
             >
               <LuUserRound size={17} />
               My Profile
+            </Link>
+            <Link
+              href="/auth/addresses"
+              onClick={() => setAccountOpen(false)}
+              className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-gray-50"
+            >
+              <LuUserRound size={17} />
+             Add My Address
             </Link>
 
             <button

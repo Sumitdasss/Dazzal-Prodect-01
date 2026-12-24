@@ -21,9 +21,9 @@ import { useEffect } from "react";
 
 import "./RichTextEditor.css";
 
-/* =====================================
-   FONT SIZE EXTENSION
-===================================== */
+// ==========================================
+// FONT SIZE EXTENSION
+// ==========================================
 
 const FontSize = Extension.create({
   name: "fontSize",
@@ -32,6 +32,7 @@ const FontSize = Extension.create({
     return [
       {
         types: ["textStyle"],
+
         attributes: {
           fontSize: {
             default: null,
@@ -53,9 +54,9 @@ const FontSize = Extension.create({
   },
 });
 
-/* =====================================
-   RICH TEXT EDITOR
-===================================== */
+// ==========================================
+// RICH TEXT EDITOR
+// ==========================================
 
 export default function RichTextEditor({
   value = "",
@@ -63,8 +64,13 @@ export default function RichTextEditor({
 }) {
   const editor = useEditor({
     extensions: [
-      StarterKit,
+      // StarterKit থেকে Link ও Underline বাদ
+      StarterKit.configure({
+        link: false,
+        underline: false,
+      }),
 
+      // Link extension
       Link.configure({
         openOnClick: false,
         autolink: true,
@@ -75,7 +81,10 @@ export default function RichTextEditor({
         },
       }),
 
+      // Underline
       Underline,
+
+      // Text formatting
       TextStyle,
       Color,
       FontFamily,
@@ -85,10 +94,12 @@ export default function RichTextEditor({
         multicolor: true,
       }),
 
+      // Text alignment
       TextAlign.configure({
         types: ["heading", "paragraph"],
       }),
 
+      // Table
       Table.configure({
         resizable: true,
       }),
@@ -106,9 +117,9 @@ export default function RichTextEditor({
     },
   });
 
-  /* =====================================
-     UPDATE EXTERNAL VALUE
-  ===================================== */
+  // ==========================================
+  // UPDATE EXTERNAL VALUE
+  // ==========================================
 
   useEffect(() => {
     if (!editor) return;
@@ -127,9 +138,9 @@ export default function RichTextEditor({
   const buttonClass = (active = false) =>
     `rte-button ${active ? "rte-button-active" : ""}`;
 
-  /* =====================================
-     LINK HANDLER
-  ===================================== */
+  // ==========================================
+  // LINK HANDLER
+  // ==========================================
 
   const addOrEditLink = () => {
     const previousUrl =
@@ -177,9 +188,9 @@ export default function RichTextEditor({
       .run();
   };
 
-  /* =====================================
-     FONT SIZE HANDLER
-  ===================================== */
+  // ==========================================
+  // FONT SIZE HANDLER
+  // ==========================================
 
   const setFontSize = (size) => {
     if (!size) {
@@ -199,9 +210,9 @@ export default function RichTextEditor({
       .run();
   };
 
-  /* =====================================
-     FONT FAMILY HANDLER
-  ===================================== */
+  // ==========================================
+  // FONT FAMILY HANDLER
+  // ==========================================
 
   const setFontFamily = (font) => {
     if (!font) {
@@ -212,9 +223,9 @@ export default function RichTextEditor({
     editor.chain().focus().setFontFamily(font).run();
   };
 
-  /* =====================================
-     FONT SIZE INCREASE / DECREASE
-  ===================================== */
+  // ==========================================
+  // FONT SIZE INCREASE / DECREASE
+  // ==========================================
 
   const changeFontSize = (amount) => {
     const current =
@@ -231,9 +242,9 @@ export default function RichTextEditor({
     setFontSize(`${next}px`);
   };
 
-  /* =====================================
-     RENDER
-  ===================================== */
+  // ==========================================
+  // RENDER
+  // ==========================================
 
   return (
     <div className="rich-editor">
@@ -253,7 +264,9 @@ export default function RichTextEditor({
           <option value="Georgia">Georgia</option>
           <option value="Tahoma">Tahoma</option>
           <option value="Verdana">Verdana</option>
-          <option value="'Times New Roman'">Times New Roman</option>
+          <option value="'Times New Roman'">
+            Times New Roman
+          </option>
           <option value="monospace">Monospace</option>
         </select>
 
@@ -352,7 +365,10 @@ export default function RichTextEditor({
           <s>S</s>
         </button>
 
-        <label className="rte-color-control" title="Text Color">
+        <label
+          className="rte-color-control"
+          title="Text Color"
+        >
           <span>A</span>
 
           <input

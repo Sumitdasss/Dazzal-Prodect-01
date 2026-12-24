@@ -1,6 +1,6 @@
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation,  Autoplay } from "swiper/modules";
-import useStore from "./Store/store";
+import useStore from "../../../Data/store";
 import { FaHeart, FaBalanceScale } from "react-icons/fa"
 import {products} from "../../../Data/Data"
 import { useState } from "react";

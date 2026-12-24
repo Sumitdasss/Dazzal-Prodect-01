@@ -36,20 +36,17 @@ export default function RootLayout({
 
           <Heading />
 
-          <Toaster
-            position="top-right"
-            reverseOrder={false}
-          />
-
-          {children}
-
-          <Footer />
-        <Toaster
+           <Toaster
           position="top-right"
           toastOptions={{
             duration: Infinity,
           }}
         />
+
+        {children}
+
+          <Footer />
+   
 
         </Providers>
       </body>

@@ -5,7 +5,7 @@ import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Pagination, Autoplay } from "swiper/modules";
 import Infinity from "../Componant/Layout/InfoBar";
 import CategoriesPage from "../Componant/Layout/Catagori"
-import FlashSale from "../Componant//Layout/Product"
+import CouponManagementPage from "../admin/coupons/page.jsx"
 import BestProduct from "../Componant/Layout/BestProduct"
 import AddProductPage from "../Componant/Layout/addproduct"
 import CategoryManagement from "../Componant/Layout/Animation"
@@ -127,9 +127,10 @@ const Page = () => {
 
       <Infinity />
       <CategoriesPage/>
-      <FlashSale/>
+
       <BestProduct/>
       <Banner/>
+      <CouponManagementPage/>
       <CategoryManagement/>
       <AddProductPage/>
 

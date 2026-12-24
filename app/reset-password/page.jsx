@@ -42,7 +42,7 @@ function ResetPasswordForm() {
   const [error, setError] = useState("");
 
   // ==========================================
-  // HANDLE RESET PASSWORD
+  // RESET PASSWORD
   // ==========================================
 
   const handleResetPassword = async (e) => {
@@ -50,12 +50,12 @@ function ResetPasswordForm() {
     setError("");
 
     if (!token) {
-      setError("Invalid or missing password reset token.");
+      setError("Reset token is missing.");
       return;
     }
 
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
+    if (password.length < 8 || password.length > 128) {
+      setError("Password must be between 8 and 128 characters.");
       return;
     }
 
@@ -70,36 +70,55 @@ function ResetPasswordForm() {
       const response = await fetch(
         `${API_URL}/reset-password/reset-pass`,
         {
-          method: "POST",
+          method: "PATCH",
           headers: {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
             token,
-            password,
-            confirmPassword,
+            newPassword: password,
           }),
         }
       );
 
-      const data = await response.json();
+      // Safely handle JSON and HTML responses
+      const contentType = response.headers.get("content-type");
 
-      if (!response.ok) {
+      let data;
+
+      if (contentType?.includes("application/json")) {
+        data = await response.json();
+      } else {
+        const responseText = await response.text();
+
+        console.error("Non-JSON API response:", responseText);
+
+        throw new Error(
+          `Server returned an invalid response (${response.status}). Check API URL and Backend routes.`
+        );
+      }
+
+      if (!response.ok || !data.success) {
         throw new Error(
           data.message || "Password reset failed."
         );
       }
 
       setSuccess(true);
+      setPassword("");
+      setConfirmPassword("");
 
       setTimeout(() => {
         router.push("/auth/login");
       }, 2500);
 
     } catch (err) {
+      console.error("Reset Password Error:", err);
+
       setError(
         err.message || "Something went wrong. Please try again."
       );
+
     } finally {
       setLoading(false);
     }
@@ -113,8 +132,6 @@ function ResetPasswordForm() {
     <div className="min-h-screen flex items-center justify-center bg-[#f8f7f5] px-4 py-10">
 
       <div className="w-full max-w-md">
-
-        {/* BACK HOME */}
 
         <Link
           href="/"
@@ -168,13 +185,18 @@ function ResetPasswordForm() {
 
           </div>
 
-          {/* SUCCESS MESSAGE */}
+          {/* SUCCESS */}
 
           {success ? (
 
             <div className="text-center">
 
               <div className="bg-green-50 border border-green-200 rounded-xl p-4">
+
+                <LuCheck
+                  size={28}
+                  className="text-green-600 mx-auto mb-2"
+                />
 
                 <p className="text-green-700 text-sm font-medium">
                   Your password has been reset successfully.
@@ -230,7 +252,7 @@ function ResetPasswordForm() {
 
           ) : (
 
-            /* RESET PASSWORD FORM */
+            /* RESET FORM */
 
             <form
               onSubmit={handleResetPassword}
@@ -259,15 +281,14 @@ function ResetPasswordForm() {
                     placeholder="Enter new password"
                     required
                     minLength={8}
+                    maxLength={128}
                     autoComplete="new-password"
                     className="w-full border border-gray-200 rounded-xl pl-11 pr-12 py-3.5 outline-none focus:border-[#6b3b0a] focus:ring-2 focus:ring-[#6b3b0a]/10 transition text-gray-800"
                   />
 
                   <button
                     type="button"
-                    onClick={() =>
-                      setShowPassword(!showPassword)
-                    }
+                    onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
                   >
                     {showPassword ? (
@@ -307,6 +328,7 @@ function ResetPasswordForm() {
                     placeholder="Confirm new password"
                     required
                     minLength={8}
+                    maxLength={128}
                     autoComplete="new-password"
                     className="w-full border border-gray-200 rounded-xl pl-11 pr-12 py-3.5 outline-none focus:border-[#6b3b0a] focus:ring-2 focus:ring-[#6b3b0a]/10 transition text-gray-800"
                   />
@@ -314,9 +336,7 @@ function ResetPasswordForm() {
                   <button
                     type="button"
                     onClick={() =>
-                      setShowConfirmPassword(
-                        !showConfirmPassword
-                      )
+                      setShowConfirmPassword(!showConfirmPassword)
                     }
                     className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
                   >
@@ -331,10 +351,8 @@ function ResetPasswordForm() {
 
               </div>
 
-              {/* REQUIREMENT */}
-
               <p className="text-xs text-gray-400">
-                Password must contain at least 8 characters.
+                Password must contain 8–128 characters.
               </p>
 
               {/* ERROR */}
@@ -356,7 +374,7 @@ function ResetPasswordForm() {
 
               )}
 
-              {/* SUBMIT BUTTON */}
+              {/* SUBMIT */}
 
               <button
                 type="submit"

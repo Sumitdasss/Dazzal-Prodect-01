@@ -1,162 +1,202 @@
-"use client"
-import React, { useState } from 'react';
-import useStore from '../Componant/Layout/Store/store';
-import { User, Mail, Phone, MapPin, Camera, LogOut, Save, ShieldCheck } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+/* eslint-disable react-hooks/static-components */
 
-export default function ProfilePage() {
-const  router=useRouter()
-    const user = useStore((state) => state.user);
-  // ডেমো ইউজার ডাটা স্টেট (ভবিষ্যতে API থেকে আসবে)
-  const logout = useStore(
- state=>state.logout
-);
-  const delet = useStore(
- state=>state.logoutDelet
-);
-  const handleLogout = ()=>{
+"use client";
 
- logout();
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  UserRound,
+  Mail,
+  Phone,
+  ShieldCheck,
+  CalendarDays,
+  Clock,
+  Edit3,
+  Loader2,
+  ArrowLeft,
+} from "lucide-react";
 
- router.push("/Login");
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
-};
-  const handleDelet = ()=>{
+export default function MyProfilePage() {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
- delet();
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const response = await fetch(`${API_URL}/auth/my-profile`, {
+          method: "GET",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+        });
 
- router.push("/Login");
+        const result = await response.json();
 
-};
-  const handleUpdate = (e) => {
-    e.preventDefault();
-    alert('Profile updated successfully!');
-  };
+        if (!response.ok) {
+          throw new Error(result.message || "Failed to load profile");
+        }
 
-  return (
-    <div className="min-h-screen bg-[#F4F6F8] flex items-center justify-center p-4 md:p-10">
-      <div className="bg-white rounded-lg p-6 md:p-10 shadow-sm max-w-2xl w-full mx-auto">
-        
-        {/* Header / Title */}
-        <div className="flex items-center justify-between border-b border-gray-100 pb-5 mb-8">
-          <div>
-            <h2 className="text-xl md:text-2xl font-semibold text-gray-800">Account Settings</h2>
-            <p className="text-xs text-gray-400 mt-1">Manage your profile details and account security</p>
-          </div>
-          <div className="hidden sm:flex items-center gap-1 bg-green-50 text-green-700 text-xs px-2.5 py-1 rounded-full font-medium">
-            <ShieldCheck className="w-4 h-4" /> Verified User
-          </div>
-        </div>
+        setUser(result.data);
+      } catch (err) {
+        setError(err.message || "Something went wrong");
+      } finally {
+        setLoading(false);
+      }
+    };
 
-        {/* Profile Avatar Section */}
-        <div className="flex flex-col items-center justify-center mb-8">
-          <div className="relative w-24 h-24 rounded-full border-4 border-[#F5EBE1] overflow-hidden bg-gray-50">
-          
-            <img
-              src={user?.image || "https://i.pravatar.cc/150"} 
-              alt="Profile Picture" 
-          
-              className="object-cover"
-            />
-            {/* Camera Overlay Icon */}
-            <button className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity duration-200">
-              <Camera className="w-5 h-5 text-white" />
-            </button>
-          </div>
-          <h3 className="text-lg font-medium text-gray-800 mt-3">{user?.name}</h3>
-          <p className="text-xs text-gray-400">{user?.email}</p>
-        </div>
+    fetchProfile();
+  }, []);
 
-        {/* Profile Details Form */}
-        <form className="space-y-5" onSubmit={handleUpdate}>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {/* Name Input */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-gray-600 uppercase tracking-wider">Full Name</label>
-              <div className="relative flex items-center">
-                <User className="absolute left-3 text-gray-400 w-4 h-4" />
-                <input
- type="text"
- value={user?.name || ""}
- onChange={(e)=>(e.target.value)}
-className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-md focus:outline-none focus:border-gray-400 text-sm text-gray-700"
-/>
-             
-              </div>
-            </div>
+  if (loading) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-[#6b3b0a]" />
+      </div>
+    );
+  }
 
-            {/* Email Input (Disabled/Read-only generally) */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-gray-600 uppercase tracking-wider">Email Address</label>
-              <div className="relative flex items-center opacity-70">
-                <Mail className="absolute left-3 text-gray-400 w-4 h-4" />
-                <input
-                  type="email"
-                 value={user?.email || ""}
-                 onChange={(e)=>(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 border border-gray-100 bg-gray-50 rounded-md text-sm text-gray-500 cursor-not-allowed"
-                />
-              </div>
-            </div>
+  if (error) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-20 text-center">
+        <p className="text-red-600 mb-4">{error}</p>
+        <Link href="/auth/login" className="text-[#6b3b0a] font-semibold">
+          Login Again
+        </Link>
+      </div>
+    );
+  }
 
-            {/* Phone Input */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-gray-600 uppercase tracking-wider">Phone Number</label>
-              <div className="relative flex items-center">
-                <Phone className="absolute left-3 text-gray-400 w-4 h-4" />
-                <input 
-                  type="tel" 
-                 value={user?.phone || ""}
-                  onChange={(e) => (e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-md focus:outline-none focus:border-gray-400 text-sm text-gray-700"
-                />
-              </div>
-            </div>
+  if (!user) return null;
 
-            {/* Address Input */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-gray-600 uppercase tracking-wider">Location / Address</label>
-              <div className="relative flex items-center">
-                <MapPin className="absolute left-3 text-gray-400 w-4 h-4" />
-                <input 
-                  type="text" 
-                  value={user?.address || ""}
-                  onChange={(e) => (e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-md focus:outline-none focus:border-gray-400 text-sm text-gray-700"
-                />
-              </div>
-            </div>
-          </div>
+  const joinedDate = user.createdAt
+    ? new Date(user.createdAt).toLocaleDateString("en-BD", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
+    : "N/A";
 
-          {/* Action Buttons */}
-          <div className="pt-6 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-4">
-            {/* Logout Button */}
-            <button 
-              type="button"
-              onClick={handleLogout}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 font-medium px-4 py-2.5 rounded-md transition duration-200 text-xs tracking-wider"
-            >
-              <LogOut className="w-4 h-4" /> LOG OUT
-            </button>
-            <button 
-              type="button"
-              onClick={handleDelet}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 font-medium px-4 py-2.5 rounded-md transition duration-200 text-xs tracking-wider"
-            >
-              <LogOut className="w-4 h-4" />Account Delet
-            </button>
-
-            {/* Save Changes Button */}
-            <button 
-              type="submit" 
-              className="w-full sm:w-auto flex items-center justify-center gap-2 bg-[#F5EBE1] hover:bg-[#ebdcd0] text-gray-800 font-medium px-6 py-2.5 rounded-md transition duration-200 text-xs tracking-wider border border-transparent active:scale-[0.99]"
-            >
-              <Save className="w-4 h-4" /> SAVE CHANGES
-            </button>
-          </div>
-        </form>
-
+  const InfoItem = ({ icon: Icon, label, value }) => (
+    <div className="flex items-start gap-4 p-4 rounded-xl bg-gray-50 border border-gray-100">
+      <div className="w-10 h-10 rounded-lg bg-[#6b3b0a]/10 flex items-center justify-center shrink-0">
+        <Icon size={19} className="text-[#6b3b0a]" />
+      </div>
+      <div className="min-w-0">
+        <p className="text-xs text-gray-500 mb-1">{label}</p>
+        <p className="font-semibold text-gray-800 break-words">
+          {value || "Not provided"}
+        </p>
       </div>
     </div>
+  );
+
+  return (
+    <main className="min-h-screen bg-gray-50 py-10 px-4">
+      <div className="max-w-4xl mx-auto">
+
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-[#6b3b0a] mb-6"
+        >
+          <ArrowLeft size={17} />
+          Back to Home
+        </Link>
+
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+
+          {/* Profile Header */}
+          <div className="bg-gradient-to-r from-[#241506] to-[#6b3b0a] px-6 py-9 sm:px-8">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-5">
+              <div className="w-20 h-20 rounded-full bg-white text-[#6b3b0a] flex items-center justify-center text-3xl font-bold shadow-lg">
+                {user.fullName?.charAt(0)?.toUpperCase() || "U"}
+              </div>
+
+              <div className="flex-1">
+                <h1 className="text-2xl font-bold text-white">
+                  {user.fullName}
+                </h1>
+                <p className="text-white/70 mt-1">{user.email}</p>
+                <span className="inline-block mt-3 px-3 py-1 rounded-full text-xs bg-white/15 text-white capitalize">
+                  {user.role || "Customer"}
+                </span>
+              </div>
+
+              <Link
+                href="/Profile/update"
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white text-[#6b3b0a] font-semibold hover:bg-gray-100 transition"
+              >
+                <Edit3 size={17} />
+                Edit Profile
+              </Link>
+            </div>
+          </div>
+
+          {/* Profile Details */}
+          <div className="p-6 sm:p-8">
+            <h2 className="text-lg font-bold text-gray-900 mb-5">
+              Personal Information
+            </h2>
+
+            <div className="grid sm:grid-cols-2 gap-4">
+              <InfoItem
+                icon={UserRound}
+                label="Full Name"
+                value={user.fullName}
+              />
+
+              <InfoItem
+                icon={Mail}
+                label="Email Address"
+                value={user.email}
+              />
+
+              <InfoItem
+                icon={Phone}
+                label="Phone Number"
+                value={user.phone}
+              />
+
+              <InfoItem
+                icon={ShieldCheck}
+                label="Account Status"
+                value={user.status}
+              />
+
+              <InfoItem
+                icon={Mail}
+                label="Email Verification"
+                value={user.isEmailVerified ? "Verified" : "Not Verified"}
+              />
+
+              <InfoItem
+                icon={Phone}
+                label="Phone Verification"
+                value={user.isPhoneVerified ? "Verified" : "Not Verified"}
+              />
+
+              <InfoItem
+                icon={CalendarDays}
+                label="Member Since"
+                value={joinedDate}
+              />
+
+              <InfoItem
+                icon={Clock}
+                label="Last Login"
+                value={
+                  user.lastLogin
+                    ? new Date(user.lastLogin).toLocaleString()
+                    : "Not available"
+                }
+              />
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </main>
   );
 }

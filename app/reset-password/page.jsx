@@ -4,12 +4,13 @@
 import { useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
+
 import {
   LuLock,
   LuEye,
   LuEyeOff,
   LuLoaderCircle,
-  LuCheckCircle,
+  LuCheck,
   LuCircleAlert,
   LuArrowLeft,
   LuShieldCheck,
@@ -18,6 +19,10 @@ import {
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
   "http://localhost:4000/api";
+
+// ==========================================
+// RESET PASSWORD FORM
+// ==========================================
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
@@ -35,6 +40,10 @@ function ResetPasswordForm() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
+
+  // ==========================================
+  // HANDLE RESET PASSWORD
+  // ==========================================
 
   const handleResetPassword = async (e) => {
     e.preventDefault();
@@ -96,6 +105,10 @@ function ResetPasswordForm() {
     }
   };
 
+  // ==========================================
+  // UI
+  // ==========================================
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#f8f7f5] px-4 py-10">
 
@@ -113,7 +126,7 @@ function ResetPasswordForm() {
 
         <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-7 sm:p-9">
 
-          {/* LOGO */}
+          {/* HEADER */}
 
           <div className="text-center mb-8">
 
@@ -124,8 +137,9 @@ function ResetPasswordForm() {
             <div className="flex justify-center mt-5">
 
               <div className="w-16 h-16 rounded-full bg-[#6b3b0a]/10 flex items-center justify-center">
+
                 {success ? (
-                  <LuCheckCircle
+                  <LuCheck
                     size={32}
                     className="text-green-600"
                   />
@@ -135,6 +149,7 @@ function ResetPasswordForm() {
                     className="text-[#6b3b0a]"
                   />
                 )}
+
               </div>
 
             </div>
@@ -153,7 +168,7 @@ function ResetPasswordForm() {
 
           </div>
 
-          {/* SUCCESS */}
+          {/* SUCCESS MESSAGE */}
 
           {success ? (
 
@@ -172,7 +187,7 @@ function ResetPasswordForm() {
               </div>
 
               <Link
-                href="/login"
+                href="/auth/login"
                 className="block w-full mt-6 bg-[#6b3b0a] hover:bg-[#512b07] text-white py-3 rounded-xl font-semibold transition"
               >
                 Go to Login
@@ -215,14 +230,14 @@ function ResetPasswordForm() {
 
           ) : (
 
-            /* RESET FORM */
+            /* RESET PASSWORD FORM */
 
             <form
               onSubmit={handleResetPassword}
               className="space-y-5"
             >
 
-              {/* PASSWORD */}
+              {/* NEW PASSWORD */}
 
               <div>
 
@@ -240,9 +255,7 @@ function ResetPasswordForm() {
                   <input
                     type={showPassword ? "text" : "password"}
                     value={password}
-                    onChange={(e) =>
-                      setPassword(e.target.value)
-                    }
+                    onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter new password"
                     required
                     minLength={8}
@@ -318,7 +331,7 @@ function ResetPasswordForm() {
 
               </div>
 
-              {/* PASSWORD REQUIREMENT */}
+              {/* REQUIREMENT */}
 
               <p className="text-xs text-gray-400">
                 Password must contain at least 8 characters.
@@ -343,7 +356,7 @@ function ResetPasswordForm() {
 
               )}
 
-              {/* SUBMIT */}
+              {/* SUBMIT BUTTON */}
 
               <button
                 type="submit"
@@ -369,6 +382,8 @@ function ResetPasswordForm() {
 
           )}
 
+          {/* FOOTER */}
+
           <div className="mt-8 pt-6 border-t border-gray-100 text-center">
 
             <p className="text-xs text-gray-400">
@@ -388,6 +403,10 @@ function ResetPasswordForm() {
     </div>
   );
 }
+
+// ==========================================
+// MAIN PAGE
+// ==========================================
 
 export default function ResetPasswordPage() {
   return (

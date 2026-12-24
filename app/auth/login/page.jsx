@@ -116,7 +116,7 @@ export default function LoginPage() {
 
           <div className="text-right">
             <Link
-              href="/forgot-password"
+              href="/auth/forgot-password"
               className="text-sm text-[#6b3b0a] hover:underline"
             >
               Forgot Password?

@@ -207,47 +207,42 @@ export default function UpdateProfilePage() {
     }
 
     try {
-      setChangingPassword(true);
+    
+setChangingPassword(true);
 
-      const response = await fetch(
-        `${API_URL}/reset-password/change-password`,
-        {
-          method: "PATCH",
-          credentials: "include",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            currentPassword,
-            newPassword,
-          }),
-        }
-      );
+const response = await fetch(
+  `${API_URL}/reset-password/change-password`,
+  {
+    method: "PATCH",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      currentPassword,
+      newPassword,
+    }),
+  }
+);
 
-      const result = await response.json();
+const result = await response.json();
 
-      if (!response.ok) {
-        throw new Error(
-          result.message || "Password change failed."
-        );
-      }
+if (!response.ok) {
+  throw new Error(
+    result.message || "Password change failed."
+  );
+}
 
-      setPasswordSuccess(
-        result.message ||
-          "Password changed successfully. Please login again."
-      );
+setPasswordSuccess(
+  result.message || "Password changed successfully."
+);
 
-      setPasswordForm({
-        currentPassword: "",
-        newPassword: "",
-        confirmPassword: "",
-      });
+setPasswordForm({
+  currentPassword: "",
+  newPassword: "",
+  confirmPassword: "",
+});
 
-      // Backend may destroy the current session after password change.
-      setTimeout(() => {
-        router.push("/login");
-        router.refresh();
-      }, 1800);
     } catch (err) {
       setPasswordError(
         err.message || "Something went wrong."

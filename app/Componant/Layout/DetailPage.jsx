@@ -8,7 +8,7 @@ import "swiper/css/navigation";
 import { Navigation, Autoplay } from "swiper/modules";
 import { FaHeart, FaBalanceScale } from "react-icons/fa";
 import Link from "next/link";
-import useStore from './Store/store';
+import useStore from '../../../Data/store';
 import {products} from "../../../Data/Data"
 import {carePlans} from "../../../Data/Data"
 export default function ProductDetailPage({ product }) {

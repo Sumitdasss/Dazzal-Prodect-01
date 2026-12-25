@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import useStore from "../Componant/Layout/Store/store";
+import useStore from "../../Data/store";
 import { User, Mail, Phone, Lock, EyeOff } from "lucide-react";
 import Link from "next/link";
 

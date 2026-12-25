@@ -270,7 +270,7 @@ const Cartpage = () => {
 
     const query = params.toString();
 
-    return query ? `/checkout?${query}` : "/checkout";
+    return query ? `/checkout?${query}` : "/Cart/checkout";
   })();
 
   return (

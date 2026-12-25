@@ -1,6 +1,8 @@
-/* eslint-disable react-hooks/set-state-in-effect */
+/* eslint-disable react-hooks/purity */
 
 "use client";
+
+/* eslint-disable react-hooks/set-state-in-effect */
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -14,22 +16,20 @@ import { DISTRICTS, divisionOf, areasOf } from "../locations.js";
 // ==========================================
 
 const API =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
+  process.env.NEXT_PUBLIC_API_URL ||
+  "http://localhost:4000/api";
 
 const AUTH = `${API}/auth`;
 const ORDERS = `${API}/order`;
 
 // ==========================================
-// SESSION BASED API REQUEST
+// API HELPER - EXPRESS SESSION
 // ==========================================
 
 async function api(url, options = {}) {
   const response = await fetch(url, {
     ...options,
-
-    // Express Session Cookie automatically send
     credentials: "include",
-
     headers: {
       "Content-Type": "application/json",
       ...options.headers,
@@ -42,7 +42,6 @@ async function api(url, options = {}) {
     const error = new Error(
       data.message || "Something went wrong"
     );
-
     error.status = response.status;
     throw error;
   }
@@ -60,6 +59,37 @@ const taka = (amount) =>
 const inputClass =
   "w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-[#d4a878] disabled:bg-gray-50";
 
+const PAYMENT_METHODS = [
+  {
+    value: "cash_on_delivery",
+    title: "Cash on Delivery",
+    description: "Pay when your order arrives.",
+  },
+  {
+    value: "online_payment",
+    title: "Online Payment",
+    description: "Pay the full amount online.",
+  },
+  {
+    value: "partial_payment",
+    title: "Partial Payment",
+    description: "Pay an advance amount now and the remaining amount later.",
+  },
+];
+
+const PAYMENT_GATEWAYS = [
+  {
+    value: "sslcommerz",
+    title: "SSLCommerz",
+    description: "Cards, Mobile Banking and Internet Banking",
+  },
+  {
+    value: "bkash",
+    title: "bKash",
+    description: "Pay securely using bKash",
+  },
+];
+
 // ==========================================
 // CART ITEM CONVERSION
 // ==========================================
@@ -67,9 +97,10 @@ const inputClass =
 function toLine(item) {
   const variant = item.selectedVariant;
 
-  const color = item.selectedColor || "";
+  const color = item.selectedColor || variant?.color || "";
   const ram = item.selectedRam || variant?.ram || "";
-  const storage = item.selectedStorage || variant?.storage || "";
+  const storage =
+    item.selectedStorage || variant?.storage || "";
 
   const variantName =
     item.selectedVariantName || variant?.variantName || "";
@@ -87,13 +118,10 @@ function toLine(item) {
       0,
 
     oldPrice: Number(item.price) || 0,
-
     quantity: Number(item.quantity) || 1,
-
-    stock: item.stock,
+    stock: variant?.stock ?? item.stock,
 
     variants: item.variants || [],
-
     selected: variant || null,
 
     details: [
@@ -128,12 +156,8 @@ function Card({ step, title, children }) {
         <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#d4a878] text-xs text-[#b98a55]">
           {step}
         </span>
-
         {title}
-
-        <span className="-ml-2 text-red-500">*</span>
       </h2>
-
       {children}
     </section>
   );
@@ -158,7 +182,6 @@ function Option({
         <span className="block text-sm font-semibold">
           {title}
         </span>
-
         {subtitle && (
           <span className="block text-xs text-gray-400">
             {subtitle}
@@ -181,19 +204,18 @@ function Field({ label, required, children }) {
   return (
     <label className="block">
       <span className="mb-1 block text-xs text-gray-600">
-        {label}{" "}
+        {label}
         {required && (
-          <span className="text-red-500">*</span>
+          <span className="text-red-500"> *</span>
         )}
       </span>
-
       {children}
     </label>
   );
 }
 
 // ==========================================
-// VARIANT CONFIGURATION
+// VARIANT HELPERS
 // ==========================================
 
 const VARIANT_FIELDS = [
@@ -207,24 +229,18 @@ const EXTRA_FIELDS = [
   ["variantName", "Variant"],
 ];
 
-const picksFrom = (variant) =>
-  variant
-    ? Object.fromEntries(
-        [
-          ...VARIANT_FIELDS,
-          ...EXTRA_FIELDS,
-        ]
-          .map(([key]) => [
-            key,
-            variant[key] || "",
-          ])
-          .concat([["_id", variant._id]])
-      )
-    : {};
+function picksFrom(variant) {
+  if (!variant) return {};
 
-// ==========================================
-// VARIANT RESOLVER
-// ==========================================
+  return {
+    color: variant.color || "",
+    ram: variant.ram || "",
+    storage: variant.storage || "",
+    region: variant.region || "",
+    variantName: variant.variantName || "",
+    _id: variant._id,
+  };
+}
 
 function resolveVariant(variants, picks) {
   let candidates = variants;
@@ -235,9 +251,7 @@ function resolveVariant(variants, picks) {
   const addStep = (field, label) => {
     const options = [
       ...new Set(
-        candidates
-          .map((v) => v[field])
-          .filter(Boolean)
+        candidates.map((v) => v[field]).filter(Boolean)
       ),
     ];
 
@@ -342,9 +356,7 @@ function VariantSelector({
           >
             <option value="">
               {step.disabled
-                ? `Select ${
-                    steps[index - 1]?.label
-                  } First`
+                ? `Select ${steps[index - 1]?.label} First`
                 : `Select ${step.label}`}
             </option>
 
@@ -365,8 +377,7 @@ function VariantSelector({
             .map(
               (step) =>
                 `${step.label}: ${
-                  step.names?.[step.value] ||
-                  step.value
+                  step.names?.[step.value] || step.value
                 }`
             )
             .join(" • ")}
@@ -381,20 +392,19 @@ function VariantSelector({
 
       {missing.length > 0 ? (
         <p className="rounded-md bg-gray-50 px-2 py-1.5 text-[11px] text-gray-500">
-          <b>Please select {missing.join(", ")}</b>
+          Please select {missing.join(", ")}
         </p>
       ) : !variant ? (
         <p className="rounded-md bg-red-50 px-2 py-1.5 text-[11px] text-red-600">
-          <b>এই combination-এর variant available নেই।</b>
+          এই combination-এর variant available নেই।
         </p>
       ) : variant.stock === 0 ? (
         <p className="rounded-md bg-red-50 px-2 py-1.5 text-[11px] text-red-600">
-          <b>এই selected variant-এর stock শেষ।</b>
+          এই variant-এর stock শেষ।
         </p>
       ) : (
         <p className="rounded-md bg-green-50 px-2 py-1.5 text-[11px] text-green-700">
-          <b>✓ Variant Available</b>
-
+          ✓ Variant Available
           {variant.stock != null && (
             <span className="ml-2">
               Stock: {variant.stock}
@@ -413,32 +423,13 @@ function VariantSelector({
 export default function CheckoutPage() {
   const router = useRouter();
 
-  // Zustand Store
+  // Zustand
   const cart = useStore((s) => s.cart);
-
-  const increaseQuantity = useStore(
-    (s) => s.increaseQuantity
-  );
-
-  const decreaseQuantity = useStore(
-    (s) => s.decreaseQuantity
-  );
-
-  const removeFromCart = useStore(
-    (s) => s.removeFromCart
-  );
-
-  const changeVariant = useStore(
-    (s) => s.changeVariant
-  );
-
-  const syncProducts = useStore(
-    (s) => s.syncProducts
-  );
-
-  const clearCart = useStore(
-    (s) => s.clearCart
-  );
+  const increaseQuantity = useStore((s) => s.increaseQuantity);
+  const decreaseQuantity = useStore((s) => s.decreaseQuantity);
+  const removeFromCart = useStore((s) => s.removeFromCart);
+  const changeVariant = useStore((s) => s.changeVariant);
+  const clearCart = useStore((s) => s.clearCart);
 
   // ========================================
   // STATES
@@ -450,16 +441,11 @@ export default function CheckoutPage() {
     useState("courier_service");
 
   const [addresses, setAddresses] = useState([]);
-
-  const [addressTab, setAddressTab] =
-    useState("new");
-
+  const [addressTab, setAddressTab] = useState("new");
   const [addressId, setAddressId] = useState("");
 
   const [drafts, setDrafts] = useState({});
-
-  const [saveAddress, setSaveAddress] =
-    useState(true);
+  const [saveAddress, setSaveAddress] = useState(true);
 
   const [form, setForm] = useState({
     fullName: "",
@@ -471,21 +457,24 @@ export default function CheckoutPage() {
   });
 
   const [services, setServices] = useState([]);
-
-  const [serviceCode, setServiceCode] =
-    useState("");
+  const [serviceCode, setServiceCode] = useState("");
 
   const [stores, setStores] = useState([]);
-
   const [storeId, setStoreId] = useState("");
 
   const [note, setNote] = useState("");
-
   const [agreed, setAgreed] = useState(true);
 
-  const [submitting, setSubmitting] =
-    useState(false);
+  // PAYMENT STATES
+  const [paymentMethod, setPaymentMethod] =
+    useState("cash_on_delivery");
 
+  const [paymentGateway, setPaymentGateway] =
+    useState("sslcommerz");
+
+  const [partialAmount, setPartialAmount] = useState(0);
+
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   const checkoutKey = useRef("");
@@ -523,16 +512,12 @@ export default function CheckoutPage() {
   // VARIANT SELECTION
   // ========================================
 
-  const pickVariant = (
-    item,
-    steps,
-    index,
-    value
-  ) => {
+  const pickVariant = (item, steps, index, value) => {
     const picks = Object.fromEntries(
-      steps
-        .slice(0, index)
-        .map((s) => [s.field, s.value])
+      steps.slice(0, index).map((s) => [
+        s.field,
+        s.value,
+      ])
     );
 
     picks[steps[index].field] = value;
@@ -569,10 +554,7 @@ export default function CheckoutPage() {
 
   const address =
     addressTab === "existing" && selected
-      ? {
-          ...selected,
-          email: form.email,
-        }
+      ? { ...selected, email: form.email }
       : form;
 
   const district = address.district;
@@ -586,17 +568,29 @@ export default function CheckoutPage() {
   // ========================================
 
   const subTotal = items.reduce(
-    (sum, item) =>
-      sum + item.price * item.quantity,
+    (sum, item) => sum + item.price * item.quantity,
     0
   );
 
   const deliveryCharge =
     deliveryMethod === "courier_service"
-      ? service?.charge || 0
+      ? Number(service?.charge || 0)
       : 0;
 
   const total = subTotal + deliveryCharge;
+
+  // COD: full amount remains due
+  // Online: full amount payable
+  // Partial: backend-configured advance payable
+
+  const payableNow =
+    paymentMethod === "cash_on_delivery"
+      ? 0
+      : paymentMethod === "online_payment"
+        ? total
+        : Number(partialAmount || 0);
+
+  const dueAmount = Math.max(0, total - payableNow);
 
   // ========================================
   // SESSION & ADDRESS INITIALIZATION
@@ -607,37 +601,30 @@ export default function CheckoutPage() {
 
     async function initialize() {
       try {
-        // Browser sends Express Session Cookie
-        const data = await api(
-          `${AUTH}/getaddresses`
-        );
+        const data = await api(`${AUTH}/getaddresses`);
 
         if (!active) return;
 
-        const list =
-          data.addresses || data.data || [];
+        const list = data.addresses || data.data || [];
 
         setAddresses(list);
 
         const preferred =
-          list.find((a) => a.isDefault) ||
-          list[0];
+          list.find((a) => a.isDefault) || list[0];
 
         if (preferred) {
           setAddressId(preferred._id);
           setAddressTab("existing");
         }
-      } catch (error) {
+      } catch (err) {
         if (!active) return;
 
-        if (error.status === 401) {
+        if (err.status === 401) {
           router.replace(
             "/login?redirect=/cart/checkout"
           );
           return;
         }
-
-        // Address load failure won't block new address
       } finally {
         if (active) setMounted(true);
       }
@@ -651,7 +638,7 @@ export default function CheckoutPage() {
   }, [router]);
 
   // ========================================
-  // DELIVERY CONFIG
+  // DELIVERY CONFIGURATION
   // ========================================
 
   useEffect(() => {
@@ -669,55 +656,26 @@ export default function CheckoutPage() {
         if (!active) return;
 
         setServices(data.services || []);
-
-        setServiceCode(
-          data.services?.[0]?.code || ""
-        );
-
+        setServiceCode(data.services?.[0]?.code || "");
         setStores(data.stores || []);
+
+        // Backend must return the configured partial amount.
+        const advance =
+          data.partialAmount ??
+          data.partialPaymentAmount ??
+          data.partialPayment?.amount ??
+          0;
+
+        setPartialAmount(Number(advance) || 0);
       })
-      .catch((error) => {
-        if (active) setError(error.message);
+      .catch((err) => {
+        if (active) setError(err.message);
       });
 
     return () => {
       active = false;
     };
   }, [district]);
-
-  // ========================================
-  // REFRESH PRODUCT STOCK
-  // ========================================
-
-  const productIds = [
-    ...new Set(cart.map((line) => line._id)),
-  ]
-    .sort()
-    .join(",");
-
-  useEffect(() => {
-    if (!productIds) return;
-
-    let active = true;
-
-    api(`${ORDERS}/cart-products`, {
-      method: "POST",
-
-      body: JSON.stringify({
-        productIds: productIds.split(","),
-      }),
-    })
-      .then((data) => {
-        if (active && data.products) {
-          syncProducts(data.products);
-        }
-      })
-      .catch(() => {});
-
-    return () => {
-      active = false;
-    };
-  }, [productIds, syncProducts]);
 
   // ========================================
   // FORM HANDLER
@@ -728,13 +686,24 @@ export default function CheckoutPage() {
 
     setForm((previous) => ({
       ...previous,
-
       [key]: value,
-
-      ...(key === "district"
-        ? { area: "" }
-        : {}),
+      ...(key === "district" ? { area: "" } : {}),
     }));
+  };
+
+  // ========================================
+  // PAYMENT METHOD HANDLER
+  // ========================================
+
+  const handlePaymentMethod = (method) => {
+    setPaymentMethod(method);
+    setError("");
+
+    if (method === "cash_on_delivery") {
+      setPaymentGateway("");
+    } else if (!paymentGateway) {
+      setPaymentGateway("sslcommerz");
+    }
   };
 
   // ========================================
@@ -749,8 +718,7 @@ export default function CheckoutPage() {
         ? form
         : address;
 
-    const fail = (message) =>
-      setError(message);
+    const fail = (message) => setError(message);
 
     if (!items.length) {
       return fail("Your cart is empty");
@@ -796,75 +764,108 @@ export default function CheckoutPage() {
         !address.district ||
         !address.area
       ) {
-        return fail(
-          "Complete your delivery address"
-        );
+        return fail("Complete your delivery address");
       }
 
       if (!service) {
-        return fail(
-          "Select a delivery service"
-        );
+        return fail("Select a delivery service");
       }
     } else if (!storeId) {
       return fail("Select a pickup store");
     }
 
-    if (!agreed) {
+    if (paymentMethod !== "cash_on_delivery") {
+      if (!paymentGateway) {
+        return fail("Select a payment gateway");
+      }
+    }
+
+    if (
+      paymentMethod === "partial_payment" &&
+      (!partialAmount || partialAmount <= 0 || partialAmount >= total)
+    ) {
       return fail(
-        "Please accept the policies"
+        "Partial payment amount is not configured correctly. Please contact support."
       );
+    }
+
+    if (!agreed) {
+      return fail("Please accept the policies");
     }
 
     setSubmitting(true);
 
-    checkoutKey.current ||= crypto.randomUUID();
+    if (!checkoutKey.current) {
+      checkoutKey.current =
+        typeof crypto !== "undefined" &&
+        crypto.randomUUID
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random()}`;
+    }
 
     try {
+      const payload = {
+        checkoutKey: checkoutKey.current,
+
+        deliveryMethod,
+
+        customerName: contact.fullName.trim(),
+        phone: contact.phone.trim(),
+        email: form.email.trim(),
+
+        fullAddress: address.fullAddress || "",
+        deliveryAddress: address.fullAddress || "",
+
+        division:
+          divisionOf(address.district) ||
+          address.division ||
+          "",
+
+        district: address.district || "",
+
+        // Send both names for compatibility with controller versions.
+        area: address.area || "",
+        selectArea: address.area || "",
+
+        deliveryServiceCode:
+          deliveryMethod === "courier_service"
+            ? serviceCode
+            : "",
+
+        pickupStoreId:
+          deliveryMethod === "shop_pickup"
+            ? storeId
+            : "",
+
+        note,
+
+        termsAgreed: agreed,
+
+        expectedTotal: total,
+
+        items: items.map((item) => ({
+          ...item.order,
+          quantity: item.quantity,
+        })),
+
+        // PAYMENT INFORMATION
+        paymentMethod,
+
+        paymentGateway:
+          paymentMethod === "cash_on_delivery"
+            ? ""
+            : paymentGateway,
+
+        // Backend must calculate/verify actual payment amount.
+        paymentAmount: payableNow,
+      };
+
       const data = await api(ORDERS, {
         method: "POST",
-
-        body: JSON.stringify({
-          checkoutKey: checkoutKey.current,
-
-          deliveryMethod,
-
-          customerName:
-            contact.fullName.trim(),
-
-          phone: contact.phone.trim(),
-
-          email: form.email.trim(),
-
-          fullAddress: address.fullAddress,
-
-          division:
-            divisionOf(address.district) ||
-            address.division ||
-            "",
-
-          district: address.district,
-
-          selectArea: address.area,
-
-          deliveryServiceCode: serviceCode,
-
-          pickupStoreId: storeId,
-
-          note,
-
-          termsAgreed: agreed,
-
-          expectedTotal: total,
-
-          items: items.map((item) => ({
-            ...item.order,
-            quantity: item.quantity,
-          })),
-        }),
+        body: JSON.stringify(payload),
       });
 
-      // Save new address without blocking order
+      // Save new address after order creation.
       if (
         deliveryMethod === "courier_service" &&
         addressTab === "new" &&
@@ -874,39 +875,56 @@ export default function CheckoutPage() {
 
         await api(`${AUTH}/add-address`, {
           method: "POST",
-
           body: JSON.stringify({
             ...rest,
-
-            division: divisionOf(
-              form.district
-            ),
+            division: divisionOf(form.district),
           }),
         }).catch(() => {});
       }
 
-      // Successful order
+      // Gateway redirect
+      const gatewayUrl =
+        data.gatewayUrl ||
+        data.data?.gatewayUrl ||
+        data.url ||
+        data.data?.url;
+
+      if (
+        paymentMethod !== "cash_on_delivery"
+      ) {
+        if (!gatewayUrl) {
+          throw new Error(
+            "Payment gateway URL was not returned by the server."
+          );
+        }
+
+        // Keep cart until payment is confirmed.
+        window.location.assign(gatewayUrl);
+        return;
+      }
+
+      // COD order: no gateway redirect.
       clearCart?.();
+
+      const orderId =
+        data.orderId ||
+        data.data?.orderId ||
+        "";
 
       router.push(
         `/order-status?status=placed&orderId=${encodeURIComponent(
-          data.orderId
+          orderId
         )}`
       );
-    } catch (error) {
-      if (error.status === 401) {
+    } catch (err) {
+      if (err.status === 401) {
         router.push(
           "/login?redirect=/cart/checkout"
         );
         return;
       }
 
-      if (error.status) {
-        checkoutKey.current = "";
-      }
-
-      setError(error.message);
-
+      setError(err.message);
       setSubmitting(false);
     }
   }
@@ -968,13 +986,11 @@ export default function CheckoutPage() {
 
         <div className="grid items-start gap-6 lg:grid-cols-[1fr_380px]">
 
-          {/* ================================= */}
           {/* LEFT SIDE */}
-          {/* ================================= */}
 
           <div className="space-y-5">
 
-            {/* DELIVERY METHOD */}
+            {/* STEP 1 - DELIVERY METHOD */}
 
             <Card step={1} title="Delivery Method">
               <div className="grid gap-3 sm:grid-cols-2">
@@ -987,16 +1003,14 @@ export default function CheckoutPage() {
                     deliveryMethod === "courier_service"
                   }
                   onChange={() =>
-                    setDeliveryMethod(
-                      "courier_service"
-                    )
+                    setDeliveryMethod("courier_service")
                   }
                 />
 
                 <Option
                   name="method"
                   title="🏪 Store Pickup"
-                  subtitle="Pick up from any of our stores"
+                  subtitle="Pick up from our store"
                   checked={
                     deliveryMethod === "shop_pickup"
                   }
@@ -1008,7 +1022,7 @@ export default function CheckoutPage() {
               </div>
             </Card>
 
-            {/* CUSTOMER INFORMATION */}
+            {/* STEP 2 - ADDRESS */}
 
             <Card
               step={2}
@@ -1019,8 +1033,7 @@ export default function CheckoutPage() {
               }
             >
               {deliveryMethod === "courier_service" && (
-                <div className="mb-4 flex gap-2">
-
+                <div className="mb-4 flex flex-wrap gap-2">
                   {[
                     [
                       "existing",
@@ -1041,14 +1054,12 @@ export default function CheckoutPage() {
                       {label}
                     </button>
                   ))}
-
                 </div>
               )}
 
               {deliveryMethod === "courier_service" &&
               addressTab === "existing" ? (
                 <div className="space-y-3">
-
                   {!addresses.length && (
                     <p className="text-sm text-gray-400">
                       No saved address yet.
@@ -1060,23 +1071,17 @@ export default function CheckoutPage() {
                       key={a._id}
                       name="address"
                       checked={addressId === a._id}
-                      onChange={() =>
-                        setAddressId(a._id)
-                      }
+                      onChange={() => setAddressId(a._id)}
                       title={`${a.fullName} · ${a.phone}`}
                       subtitle={`${a.fullAddress}, ${a.area}, ${a.district}`}
                     />
                   ))}
-
                 </div>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2">
 
                   <div className="sm:col-span-2">
-                    <Field
-                      label="Full Name"
-                      required
-                    >
+                    <Field label="Full Name" required>
                       <input
                         className={inputClass}
                         placeholder="Full Name"
@@ -1087,10 +1092,7 @@ export default function CheckoutPage() {
                   </div>
 
                   <div className="sm:col-span-2">
-                    <Field
-                      label="Mobile"
-                      required
-                    >
+                    <Field label="Mobile" required>
                       <input
                         className={inputClass}
                         type="tel"
@@ -1117,10 +1119,7 @@ export default function CheckoutPage() {
                   {deliveryMethod === "courier_service" && (
                     <>
                       <div className="sm:col-span-2">
-                        <Field
-                          label="Full Address"
-                          required
-                        >
+                        <Field label="Full Address" required>
                           <textarea
                             className={inputClass}
                             rows={2}
@@ -1131,10 +1130,7 @@ export default function CheckoutPage() {
                         </Field>
                       </div>
 
-                      <Field
-                        label="District"
-                        required
-                      >
+                      <Field label="District" required>
                         <select
                           className={inputClass}
                           value={form.district}
@@ -1186,12 +1182,11 @@ export default function CheckoutPage() {
                       </label>
                     </>
                   )}
-
                 </div>
               )}
             </Card>
 
-            {/* DELIVERY SERVICE / PICKUP */}
+            {/* STEP 3 - DELIVERY SERVICE / STORE */}
 
             <Card
               step={3}
@@ -1211,14 +1206,12 @@ export default function CheckoutPage() {
                       title={s.name}
                       subtitle={s.address}
                       checked={storeId === s.storeId}
-                      onChange={() =>
-                        setStoreId(s.storeId)
-                      }
+                      onChange={() => setStoreId(s.storeId)}
                     />
                   ))
                 ) : !district || !address.area ? (
-                  <p className="rounded-xl bg-gray-50 px-4 py-2 text-xs text-gray-400">
-                    ⚠️ Please select your district and area to see available delivery options.
+                  <p className="rounded-xl bg-gray-50 px-4 py-3 text-xs text-gray-400">
+                    Select your district and area to see delivery options.
                   </p>
                 ) : (
                   services.map((s) => (
@@ -1228,9 +1221,7 @@ export default function CheckoutPage() {
                       title={s.name}
                       subtitle={taka(s.charge)}
                       checked={serviceCode === s.code}
-                      onChange={() =>
-                        setServiceCode(s.code)
-                      }
+                      onChange={() => setServiceCode(s.code)}
                     />
                   ))
                 )}
@@ -1238,29 +1229,115 @@ export default function CheckoutPage() {
               </div>
             </Card>
 
-            {/* ORDER INSTRUCTIONS */}
+            {/* STEP 4 - PAYMENT METHOD */}
 
-            <Card
-              step={4}
-              title="Order Instructions"
-            >
+            <Card step={4} title="Payment Method">
+
+              <div className="space-y-3">
+                {PAYMENT_METHODS.map((method) => (
+                  <Option
+                    key={method.value}
+                    name="paymentMethod"
+                    title={method.title}
+                    subtitle={method.description}
+                    checked={
+                      paymentMethod === method.value
+                    }
+                    onChange={() =>
+                      handlePaymentMethod(method.value)
+                    }
+                  />
+                ))}
+              </div>
+
+              {/* GATEWAY OPTIONS */}
+
+              {paymentMethod !== "cash_on_delivery" && (
+                <div className="mt-5 rounded-2xl border border-[#eadcc9] bg-[#fffdf8] p-4">
+
+                  <h3 className="mb-3 text-sm font-bold">
+                    Select Payment Gateway
+                  </h3>
+
+                  <div className="space-y-3">
+                    {PAYMENT_GATEWAYS.map((gateway) => (
+                      <Option
+                        key={gateway.value}
+                        name="paymentGateway"
+                        title={gateway.title}
+                        subtitle={gateway.description}
+                        checked={
+                          paymentGateway === gateway.value
+                        }
+                        onChange={() =>
+                          setPaymentGateway(gateway.value)
+                        }
+                      />
+                    ))}
+                  </div>
+
+                  <div className="mt-4 rounded-xl bg-white p-3 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">
+                        Order Total
+                      </span>
+                      <b>{taka(total)}</b>
+                    </div>
+
+                    <div className="mt-2 flex justify-between">
+                      <span className="text-gray-500">
+                        Pay Now
+                      </span>
+                      <b className="text-[#a87838]">
+                        {taka(payableNow)}
+                      </b>
+                    </div>
+
+                    {paymentMethod === "partial_payment" && (
+                      <div className="mt-2 flex justify-between border-t pt-2">
+                        <span className="text-gray-500">
+                          Remaining Due
+                        </span>
+                        <b>{taka(dueAmount)}</b>
+                      </div>
+                    )}
+                  </div>
+
+                  {paymentMethod === "partial_payment" && (
+                    <p className="mt-3 text-xs leading-5 text-gray-500">
+                      Advance amount is calculated from the
+                      payment configuration on the server.
+                      Remaining amount will be due later.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {paymentMethod === "cash_on_delivery" && (
+                <p className="mt-3 rounded-xl bg-gray-50 p-3 text-xs text-gray-500">
+                  You will pay {taka(total)} when you receive
+                  your order.
+                </p>
+              )}
+
+            </Card>
+
+            {/* STEP 5 - REMARKS */}
+
+            <Card step={5} title="Order Instructions">
               <Field label="Remarks / Delivery Instructions (Optional)">
                 <input
                   className={inputClass}
                   placeholder="e.g. Call before delivery"
                   value={note}
-                  onChange={(e) =>
-                    setNote(e.target.value)
-                  }
+                  onChange={(e) => setNote(e.target.value)}
                 />
               </Field>
             </Card>
 
           </div>
 
-          {/* ================================= */}
           {/* RIGHT SIDE - ORDER SUMMARY */}
-          {/* ================================= */}
 
           <aside className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-gray-100 lg:sticky lg:top-6">
 
@@ -1293,12 +1370,7 @@ export default function CheckoutPage() {
                       <VariantSelector
                         {...item.choice}
                         onPick={(steps, index, value) =>
-                          pickVariant(
-                            item,
-                            steps,
-                            index,
-                            value
-                          )
+                          pickVariant(item, steps, index, value)
                         }
                       />
                     ) : item.details.length > 0 ? (
@@ -1344,19 +1416,7 @@ export default function CheckoutPage() {
                       </span>
 
                       <span className="text-xs font-semibold">
-
-                        {item.oldPrice > item.price && (
-                          <s className="mr-1 font-normal text-gray-400">
-                            {taka(
-                              item.oldPrice * item.quantity
-                            )}
-                          </s>
-                        )}
-
-                        {taka(
-                          item.price * item.quantity
-                        )}
-
+                        {taka(item.price * item.quantity)}
                       </span>
 
                     </div>
@@ -1396,12 +1456,38 @@ export default function CheckoutPage() {
                 <span>{taka(total)}</span>
               </p>
 
+              <p className="flex justify-between text-xs">
+                <span>Payment Method</span>
+                <span className="font-semibold text-gray-800">
+                  {PAYMENT_METHODS.find(
+                    (m) => m.value === paymentMethod
+                  )?.title}
+                </span>
+              </p>
+
+              {paymentMethod !== "cash_on_delivery" && (
+                <>
+                  <p className="flex justify-between text-xs">
+                    <span>Pay Now</span>
+                    <b className="text-[#a87838]">
+                      {taka(payableNow)}
+                    </b>
+                  </p>
+
+                  {paymentMethod === "partial_payment" && (
+                    <p className="flex justify-between text-xs">
+                      <span>Remaining Due</span>
+                      <b>{taka(dueAmount)}</b>
+                    </p>
+                  )}
+                </>
+              )}
+
             </div>
 
             {/* TERMS */}
 
             <label className="mt-4 flex gap-2 text-xs text-gray-500">
-
               <input
                 type="checkbox"
                 checked={agreed}
@@ -1412,7 +1498,6 @@ export default function CheckoutPage() {
 
               <span>
                 I accept the{" "}
-
                 <Link
                   className="text-[#d4a878]"
                   href="/terms"
@@ -1420,7 +1505,6 @@ export default function CheckoutPage() {
                   Terms & Conditions
                 </Link>
                 ,{" "}
-
                 <Link
                   className="text-[#d4a878]"
                   href="/delivery-policy"
@@ -1428,7 +1512,6 @@ export default function CheckoutPage() {
                   Delivery
                 </Link>
                 ,{" "}
-
                 <Link
                   className="text-[#d4a878]"
                   href="/refund-policy"
@@ -1436,7 +1519,6 @@ export default function CheckoutPage() {
                   Refund
                 </Link>
                 {" "}&{" "}
-
                 <Link
                   className="text-[#d4a878]"
                   href="/cancellation-policy"
@@ -1445,7 +1527,6 @@ export default function CheckoutPage() {
                 </Link>
                 {" "}policies.
               </span>
-
             </label>
 
             {/* ERROR */}
@@ -1453,13 +1534,13 @@ export default function CheckoutPage() {
             {error && (
               <p
                 role="alert"
-                className="mt-3 text-xs text-red-500"
+                className="mt-3 rounded-lg bg-red-50 p-3 text-xs text-red-600"
               >
                 {error}
               </p>
             )}
 
-            {/* CONFIRM ORDER */}
+            {/* SUBMIT */}
 
             <button
               type="button"
@@ -1469,7 +1550,9 @@ export default function CheckoutPage() {
             >
               {submitting
                 ? "PLEASE WAIT..."
-                : `CONFIRM ORDER — ${taka(total)}`}
+                : paymentMethod === "cash_on_delivery"
+                  ? `PLACE ORDER — ${taka(total)}`
+                  : `PAY ${taka(payableNow)} & CONTINUE`}
             </button>
 
             <p className="mt-4 text-center text-xs text-gray-400">

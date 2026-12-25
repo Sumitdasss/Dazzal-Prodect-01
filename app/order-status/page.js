@@ -3,7 +3,7 @@
 import { Suspense, useEffect } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import useStore from "../../../../Data/store.js";
+import useStore from "../../Data/store";
 
 const MESSAGES = {
   placed: ["✅", "Order placed successfully", "We will call you to confirm the order."],

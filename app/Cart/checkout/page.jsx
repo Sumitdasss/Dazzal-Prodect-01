@@ -1,4 +1,3 @@
-
 /* eslint-disable react-hooks/purity */
 /* eslint-disable react-hooks/set-state-in-effect */
 
@@ -22,6 +21,7 @@ const API =
 const AUTH = `${API}/auth`;
 const ORDERS = `${API}/order`;
 const COUPONS = `${API}/coupons`;
+const VOUCHERS = `${API}/gift-voucher`;
 
 // ==========================================
 // API HELPER - EXPRESS SESSION
@@ -497,8 +497,17 @@ export default function CheckoutPage() {
   const [couponError, setCouponError] = useState("");
   const [couponMessage, setCouponMessage] = useState("");
 
-  const autoCouponRef = useRef("");
   const couponRequestRef = useRef(0);
+
+  // ========================================
+  // GIFT VOUCHER STATES
+  // ========================================
+
+  const [voucherCode, setVoucherCode] = useState("");
+  const [appliedVoucher, setAppliedVoucher] = useState(null);
+  const [voucherLoading, setVoucherLoading] = useState(false);
+  const [voucherError, setVoucherError] = useState("");
+  const [urlVoucher, setUrlVoucher] = useState("");
 
   // ========================================
   // URL COUPON
@@ -510,6 +519,9 @@ export default function CheckoutPage() {
     const params = new URLSearchParams(window.location.search);
     setUrlCoupon(
       (params.get("coupon") || "").trim().toUpperCase()
+    );
+    setUrlVoucher(
+      (params.get("voucher") || "").trim().toUpperCase()
     );
   }, []);
 
@@ -616,10 +628,15 @@ export default function CheckoutPage() {
       ? Number(service?.charge || 0)
       : 0;
 
-  // Discount is applied before delivery fee.
+  // আগে coupon, তারপর voucher। Voucher শুধু product-এর দাম থেকে কাটে
+  // (Cart page-এর হিসাবের মতো), delivery fee থেকে নয়।
+  const voucherDiscount = appliedVoucher
+    ? Math.min(appliedVoucher.balance, subTotal - discount)
+    : 0;
+
   const total = Math.max(
     0,
-    subTotal - discount + deliveryCharge
+    subTotal - discount - voucherDiscount + deliveryCharge
   );
 
   const payableNow =
@@ -695,6 +712,7 @@ export default function CheckoutPage() {
       setAppliedCoupon({
         couponId: result.couponId || null,
         code: result.code || normalizedCode,
+        subtotal: subTotal,
       });
 
       setCouponCode(result.code || normalizedCode);
@@ -734,7 +752,7 @@ export default function CheckoutPage() {
     setCouponMessage("");
     setCouponLoading(false);
 
-    autoCouponRef.current = "REMOVED";
+    setUrlCoupon("");
   }
 
   // ========================================
@@ -742,21 +760,89 @@ export default function CheckoutPage() {
   // ========================================
 
   useEffect(() => {
-    if (!mounted || !urlCoupon || subTotal <= 0) {
-      return;
-    }
+    if (!mounted || !urlCoupon || subTotal <= 0) return;
 
-    const requestKey = `${urlCoupon}:${subTotal}`;
-
-    if (autoCouponRef.current === requestKey) {
-      return;
-    }
-
-    autoCouponRef.current = requestKey;
     setCouponCode(urlCoupon);
-
     applyCoupon(urlCoupon);
+    setUrlCoupon("");
   }, [mounted, urlCoupon, subTotal]);
+
+  // Cart-এর দাম বদলালে coupon আবার যাচাই হবে
+  useEffect(() => {
+    if (!appliedCoupon || appliedCoupon.subtotal === subTotal) return;
+
+    if (subTotal <= 0) {
+      removeCoupon();
+      return;
+    }
+
+    applyCoupon(appliedCoupon.code);
+  }, [appliedCoupon, subTotal]);
+
+  // ========================================
+  // GIFT VOUCHER APPLY / REMOVE
+  // ========================================
+
+  async function applyVoucher(code = voucherCode) {
+    const normalizedCode = String(code || "").trim().toUpperCase();
+
+    if (!normalizedCode) {
+      setVoucherError("Please enter a gift voucher code.");
+      return;
+    }
+
+    setVoucherLoading(true);
+    setVoucherError("");
+    setAppliedVoucher(null);
+
+    try {
+      const response = await api(`${VOUCHERS}/apply`, {
+        method: "POST",
+        body: JSON.stringify({ code: normalizedCode }),
+      });
+
+      const result = response.data || {};
+      const balance = Number(result.balance);
+
+      if (response.success === false || !(balance > 0)) {
+        throw new Error(
+          response.message || "This voucher has no balance."
+        );
+      }
+
+      setAppliedVoucher({
+        voucherId: result.voucherId || null,
+        code: result.code || normalizedCode,
+        balance,
+      });
+      setVoucherCode(result.code || normalizedCode);
+    } catch (err) {
+      setVoucherError(err.message || "Unable to apply voucher.");
+    } finally {
+      setVoucherLoading(false);
+    }
+  }
+
+  function removeVoucher() {
+    setAppliedVoucher(null);
+    setVoucherCode("");
+    setVoucherError("");
+  }
+
+  useEffect(() => {
+    if (!mounted || !urlVoucher) return;
+
+    setVoucherCode(urlVoucher);
+    applyVoucher(urlVoucher);
+    setUrlVoucher("");
+  }, [mounted, urlVoucher]);
+
+  // Total 0 হলে online payment-এর কিছু নেই
+  useEffect(() => {
+    if (subTotal > 0 && total === 0) {
+      setPaymentMethod("cash_on_delivery");
+    }
+  }, [subTotal, total, paymentMethod]);
 
   // ========================================
   // SESSION & ADDRESS INITIALIZATION
@@ -787,7 +873,9 @@ export default function CheckoutPage() {
 
         if (err.status === 401) {
           router.replace(
-            "/auth/login?redirect=/cart/checkout"
+            `/auth/login?redirect=${encodeURIComponent(
+              `/Cart/checkout${window.location.search}`
+            )}`
           );
 
           return;
@@ -892,6 +980,10 @@ export default function CheckoutPage() {
 
     if (couponLoading) {
       return fail("Please wait while coupon is being verified.");
+    }
+
+    if (voucherLoading) {
+      return fail("Please wait while voucher is being verified.");
     }
 
     const unselected = items.find(
@@ -1022,6 +1114,10 @@ export default function CheckoutPage() {
         couponCode: appliedCoupon?.code || "",
         couponId: appliedCoupon?.couponId || null,
 
+        // Gift voucher. Backend-কে আবার যাচাই করে balance কাটতে হবে।
+        voucherCode: appliedVoucher?.code || "",
+        voucherId: appliedVoucher?.voucherId || null,
+
         // Item information.
         items: items.map((item) => ({
           ...item.order,
@@ -1096,7 +1192,9 @@ export default function CheckoutPage() {
     } catch (err) {
       if (err.status === 401) {
         router.push(
-          "/auth/login?redirect=/cart/checkout"
+          `/auth/login?redirect=${encodeURIComponent(
+              `/Cart/checkout${window.location.search}`
+            )}`
         );
 
         return;
@@ -1151,7 +1249,7 @@ export default function CheckoutPage() {
         <nav className="mb-6 text-xs text-gray-400">
           <Link href="/">Home</Link>
           {" "}›{" "}
-          <Link href="/cart">Cart</Link>
+          <Link href="/Cart">Cart</Link>
           {" "}›{" "}
           <span className="text-gray-900">
             Checkout
@@ -1727,6 +1825,75 @@ export default function CheckoutPage() {
 
             </div>
 
+            {/* GIFT VOUCHER SECTION */}
+
+            <div className="border-b border-dashed border-gray-200 py-4">
+              <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-gray-800">
+                <span>🎁</span>
+                Gift Voucher
+              </h3>
+
+              {appliedVoucher ? (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-green-200 bg-green-50 p-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-green-800">
+                      {appliedVoucher.code}
+                    </p>
+                    <p className="text-[11px] text-green-600">
+                      Balance: {taka(appliedVoucher.balance)} · Used:{" "}
+                      {taka(voucherDiscount)}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={removeVoucher}
+                    className="shrink-0 text-xs font-semibold text-red-500 hover:text-red-700"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={voucherCode}
+                    onChange={(e) => {
+                      setVoucherCode(e.target.value.toUpperCase());
+                      setVoucherError("");
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        applyVoucher();
+                      }
+                    }}
+                    placeholder="Enter gift voucher"
+                    disabled={voucherLoading}
+                    className="min-w-0 flex-1 rounded-xl border border-gray-200 px-3 py-2.5 text-xs uppercase outline-none focus:border-[#d4a878] disabled:bg-gray-50"
+                  />
+
+                  <button
+                    type="button"
+                    disabled={voucherLoading || !voucherCode.trim()}
+                    onClick={() => applyVoucher()}
+                    className="rounded-xl bg-[#d4a878] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#bd925d] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {voucherLoading ? "Checking..." : "Apply"}
+                  </button>
+                </div>
+              )}
+
+              {voucherError && (
+                <p
+                  role="alert"
+                  className="mt-2 rounded-lg bg-red-50 p-2 text-xs text-red-600"
+                >
+                  {voucherError}
+                </p>
+              )}
+            </div>
+
             {/* PRICE SUMMARY */}
 
             <div className="mt-4 space-y-2 border-t pt-4 text-sm text-gray-500">
@@ -1740,6 +1907,13 @@ export default function CheckoutPage() {
                 <p className="flex justify-between text-green-600">
                   <span>Coupon Discount</span>
                   <span>-{taka(discount)}</span>
+                </p>
+              )}
+
+              {voucherDiscount > 0 && (
+                <p className="flex justify-between text-green-600">
+                  <span>Gift Voucher</span>
+                  <span>-{taka(voucherDiscount)}</span>
                 </p>
               )}
 
@@ -1847,7 +2021,8 @@ export default function CheckoutPage() {
               disabled={
                 submitting ||
                 !items.length ||
-                couponLoading
+                couponLoading ||
+                voucherLoading
               }
               className="mt-4 w-full rounded-xl border border-[#d4a878] bg-[#fffaea] py-3 text-xs font-bold tracking-wider text-[#a87838] disabled:opacity-50"
             >

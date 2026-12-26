@@ -1,4 +1,3 @@
-
 /* eslint-disable react-hooks/set-state-in-effect */
 
 "use client";
@@ -8,6 +7,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Inter } from "next/font/google";
 import DOMPurify from "isomorphic-dompurify";
+import { showReviewToast } from "../../../Componant/Layout/showReviewToast.jsx";
 import {
   ChevronRight,
   Minus,
@@ -813,29 +813,27 @@ export default function ProductDetailsPage() {
 
   const validatePurchase = () => {
     if (typeof addTocart !== "function") {
-      alert("Cart function পাওয়া যাচ্ছে না। Store ফাইল পরীক্ষা করুন.");
+      showReviewToast("Cart function পাওয়া যাচ্ছে না। Store ফাইল পরীক্ষা করুন.", 5000, "error");
       return false;
     }
 
     if (!product?._id) {
-      alert("Product পাওয়া যাচ্ছে না.");
+      showReviewToast("Product পাওয়া যাচ্ছে না.", 5000, "error");
       return false;
     }
 
     if (hasVariants && !selectedVariant) {
-      alert(
-        "Please select a valid Color, RAM, Storage and Variant combination."
-      );
+      showReviewToast("Please select a valid Color, RAM, Storage and Variant combination.", 5000, "warning");
       return false;
     }
 
     if (currentStock <= 0) {
-      alert("This product is out of stock.");
+      showReviewToast("This product is out of stock.", 5000, "error");
       return false;
     }
 
     if (quantity < 1 || quantity > currentStock) {
-      alert("Selected quantity exceeds available stock.");
+      showReviewToast("Selected quantity exceeds available stock.", 5000, "warning");
       return false;
     }
 
@@ -851,7 +849,7 @@ export default function ProductDetailsPage() {
 
     addTocart(createCartProduct());
 
-    alert("Product successfully added to cart!");
+    showReviewToast("Product successfully added to cart!", 5000, "success");
   };
 
   // =====================================================

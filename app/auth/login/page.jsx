@@ -7,6 +7,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 
+import { showReviewToast } from "../../Componant/Layout/showReviewToast";
+
 export default function LoginPage() {
   const router = useRouter();
 
@@ -14,11 +16,9 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    setError("");
     setLoading(true);
 
     try {
@@ -43,10 +43,12 @@ export default function LoginPage() {
         throw new Error(data.message || "Login failed");
       }
 
+      showReviewToast(data.message || "Login successful", 3000, "success");
+
       router.replace("/");
       router.refresh();
     } catch (err) {
-      setError(err.message || "Something went wrong");
+      showReviewToast(err.message || "Something went wrong", 5000, "error");
     } finally {
       setLoading(false);
     }
@@ -122,12 +124,6 @@ export default function LoginPage() {
               Forgot Password?
             </Link>
           </div>
-
-          {error && (
-            <p className="text-sm text-red-600 bg-red-50 p-3 rounded-lg">
-              {error}
-            </p>
-          )}
 
           <button
             type="submit"

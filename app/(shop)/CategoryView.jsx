@@ -3,12 +3,15 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Autoplay, Pagination } from "swiper/modules";
 
 import "swiper/css";
 import "swiper/css/pagination";
+
+import { showReviewToast } from "../Componant/Layout/showReviewToast";
+import useStore from "../../Data/store";
 
 // =====================================================
 // CONFIG
@@ -120,6 +123,18 @@ function normalizeProductList(json) {
   if (Array.isArray(json?.data)) return json.data;
   if (Array.isArray(json?.result)) return json.result;
   return [];
+}
+
+function asArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function normalizeText(value) {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "object") {
+    return String(value.name || value.value || value.title || "").trim();
+  }
+  return String(value).trim();
 }
 
 // =====================================================
@@ -657,6 +672,8 @@ const BADGE_STYLES =
 
 function ProductCard({ product, fromPath = "" }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const addTocart = useStore((state) => state.addTocart);
 
   const stock = totalStock(product);
   const sell = sellPrice(product);
@@ -687,6 +704,63 @@ function ProductCard({ product, fromPath = "" }) {
         : product.isBrand
           ? "Brand"
           : "";
+
+  // Cart-এ যোগ হলে true, না হলে false
+  const addProductToCart = () => {
+    const variants = asArray(product.variants);
+
+    // একাধিক variant থাকলে user-কে product page-এ বেছে নিতে হবে
+    if (variants.length > 1) {
+      showReviewToast("Please select a variant first.", 4000, "info");
+      router.push(productHref);
+      return false;
+    }
+
+    const variant = variants[0] || null;
+    const price = Number(variant?.price ?? sell);
+
+    if (stock <= 0) {
+      showReviewToast("This product is out of stock.", 4000, "error");
+      return false;
+    }
+
+    if (!(price > 0)) {
+      showReviewToast("Price is not available yet.", 4000, "warning");
+      return false;
+    }
+
+    addTocart({
+      ...product,
+      quantity: 1,
+      selectedColor: normalizeText(variant?.color ?? product.colors?.[0]),
+      selectedRam: variant?.ram || "",
+      selectedStorage:
+        variant?.storage || normalizeText(product.sizes?.[0]),
+      selectedVariantName: (
+        variant?.variantName ||
+        variant?.region ||
+        ""
+      ).trim(),
+      selectedVariant: variant,
+      price,
+      discountPrice: price,
+      sku: variant?.sku || product.sku || "",
+    });
+
+    return true;
+  };
+
+  const handleAddToCart = () => {
+    if (addProductToCart()) {
+      showReviewToast("Product successfully added to cart!", 4000, "success");
+    }
+  };
+
+  const handleBuyNow = () => {
+    if (addProductToCart()) {
+      router.push("/CheakOut");
+    }
+  };
 
   return (
     <div className="relative flex h-full flex-col rounded-xl bg-white p-2 shadow-sm sm:rounded-2xl sm:p-3">
@@ -726,6 +800,9 @@ function ProductCard({ product, fromPath = "" }) {
         <button
           type="button"
           aria-label="Wishlist"
+          onClick={() =>
+            showReviewToast("Wishlist feature coming soon", 4000, "info")
+          }
           className="flex h-6 w-6 items-center justify-center rounded-full bg-gray-100 text-gray-500 hover:text-red-500 sm:h-7 sm:w-7"
         >
           ♡
@@ -754,21 +831,24 @@ function ProductCard({ product, fromPath = "" }) {
         )}
       </div>
 
-      <div className="mt-auto flex items-center gap-1.5 pt-2 sm:gap-2 sm:pt-3">
-        <Link
-          href={productHref}
-          className="flex-1 rounded-lg border border-[#c9a27a] bg-white py-1.5 text-center text-[10px] font-semibold text-[#6b3b0a] transition hover:bg-[#6b3b0a] hover:text-white sm:py-2 sm:text-xs"
+      <div className="mt-auto grid grid-cols-2 gap-1.5 pt-2 sm:gap-2 sm:pt-3">
+        <button
+          type="button"
+          onClick={handleAddToCart}
+          disabled={stock <= 0}
+          className="rounded-lg border border-[#c9a27a] bg-white py-1.5 text-center text-[10px] font-semibold text-[#6b3b0a] transition hover:bg-[#f6f1ec] disabled:cursor-not-allowed disabled:opacity-40 sm:py-2 sm:text-xs"
         >
-          View Product
-        </Link>
+          Add to Cart
+        </button>
 
-        <Link
-          href={productHref}
-          aria-label="View product"
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-500 sm:h-9 sm:w-9"
+        <button
+          type="button"
+          onClick={handleBuyNow}
+          disabled={stock <= 0}
+          className="rounded-lg bg-[#6b3b0a] py-1.5 text-center text-[10px] font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:py-2 sm:text-xs"
         >
-          ◉
-        </Link>
+          Buy Now
+        </button>
       </div>
     </div>
   );
@@ -899,6 +979,7 @@ export default function CategoryView({
       } catch (error) {
         if (!cancelled) {
           setTreeError(error.message || "Category load failed");
+          showReviewToast("Category load failed", 5000, "error");
         }
       } finally {
         if (!cancelled) setTreeLoading(false);
@@ -969,6 +1050,7 @@ export default function CategoryView({
         if (controller.signal.aborted) return;
         console.error("Search API error:", error);
         setProductError(error.message || "Search failed");
+        showReviewToast("Search failed", 5000, "error");
         setSearchInfo({ query, didYouMean: "", matchedCategories: [] });
       }
 
@@ -1005,6 +1087,7 @@ export default function CategoryView({
         if (!cancelled) {
           setProducts([]);
           setProductError(error.message || "Product load failed");
+          showReviewToast("Product load failed", 5000, "error");
         }
       } finally {
         if (!cancelled) setProductsLoading(false);

@@ -1,9 +1,9 @@
-
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import useStore from "../../Data/store";
+import { showReviewToast } from "../Componant/Layout/showReviewToast";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
@@ -51,18 +51,11 @@ const Cartpage = () => {
   const [couponCode, setCouponCode] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [couponLoading, setCouponLoading] = useState(false);
-  const [couponMessage, setCouponMessage] = useState("");
 
   // Gift voucher states
   const [voucherCode, setVoucherCode] = useState("");
   const [appliedVoucher, setAppliedVoucher] = useState(null);
   const [voucherLoading, setVoucherLoading] = useState(false);
-  const [voucherMessage, setVoucherMessage] = useState("");
-
-  const [messageType, setMessageType] = useState({
-    coupon: "error",
-    voucher: "error",
-  });
 
   // Calculate subtotal
   const subtotal = useMemo(
@@ -129,20 +122,17 @@ const Cartpage = () => {
     const code = couponCode.trim().toUpperCase();
 
     if (!code) {
-      setCouponMessage("Please enter a coupon code.");
-      setMessageType((prev) => ({ ...prev, coupon: "error" }));
+      showReviewToast("Please enter a coupon code.", 4000, "warning");
       return;
     }
 
     if (subtotal <= 0) {
-      setCouponMessage("Your cart is empty.");
-      setMessageType((prev) => ({ ...prev, coupon: "error" }));
+      showReviewToast("Your cart is empty.", 4000, "warning");
       return;
     }
 
     try {
       setCouponLoading(true);
-      setCouponMessage("");
 
       const result = await apiRequest("/coupons/apply", {
         method: "POST",
@@ -161,13 +151,11 @@ const Cartpage = () => {
       });
 
       setCouponCode(data.code || code);
-      setCouponMessage(result.message || "Coupon applied successfully.");
-      setMessageType((prev) => ({ ...prev, coupon: "success" }));
+      showReviewToast(result.message || "Coupon applied successfully.", 4000, "success");
 
     } catch (error) {
       setAppliedCoupon(null);
-      setCouponMessage(error.message);
-      setMessageType((prev) => ({ ...prev, coupon: "error" }));
+      showReviewToast(error.message, 4000, "error");
     } finally {
       setCouponLoading(false);
     }
@@ -186,12 +174,10 @@ const Cartpage = () => {
 
       setAppliedCoupon(null);
       setCouponCode("");
-      setCouponMessage("Coupon removed successfully.");
-      setMessageType((prev) => ({ ...prev, coupon: "success" }));
+      showReviewToast("Coupon removed successfully.", 4000, "success");
 
     } catch (error) {
-      setCouponMessage(error.message);
-      setMessageType((prev) => ({ ...prev, coupon: "error" }));
+      showReviewToast(error.message, 4000, "error");
     }
   };
 
@@ -205,14 +191,12 @@ const Cartpage = () => {
     const code = voucherCode.trim().toUpperCase();
 
     if (!code) {
-      setVoucherMessage("Please enter a gift voucher code.");
-      setMessageType((prev) => ({ ...prev, voucher: "error" }));
+      showReviewToast("Please enter a gift voucher code.", 4000, "warning");
       return;
     }
 
     try {
       setVoucherLoading(true);
-      setVoucherMessage("");
 
       const result = await apiRequest("/gift-voucher/apply", {
         method: "POST",
@@ -228,13 +212,11 @@ const Cartpage = () => {
       });
 
       setVoucherCode(data.code || code);
-      setVoucherMessage(result.message || "Gift voucher applied successfully.");
-      setMessageType((prev) => ({ ...prev, voucher: "success" }));
+      showReviewToast(result.message || "Gift voucher applied successfully.", 4000, "success");
 
     } catch (error) {
       setAppliedVoucher(null);
-      setVoucherMessage(error.message);
-      setMessageType((prev) => ({ ...prev, voucher: "error" }));
+      showReviewToast(error.message, 4000, "error");
     } finally {
       setVoucherLoading(false);
     }
@@ -249,8 +231,7 @@ const Cartpage = () => {
     // Actual balance deduction happens at checkout.
     setAppliedVoucher(null);
     setVoucherCode("");
-    setVoucherMessage("Gift voucher removed.");
-    setMessageType((prev) => ({ ...prev, voucher: "success" }));
+    showReviewToast("Gift voucher removed.", 4000, "success");
   };
 
   if (!isClient) {
@@ -270,7 +251,7 @@ const Cartpage = () => {
 
     const query = params.toString();
 
-    return query ? `/checkout?${query}` : "/Cart/checkout";
+    return query ? `/Cart/checkout?${query}` : "/Cart/checkout";
   })();
 
   return (
@@ -327,7 +308,10 @@ const Cartpage = () => {
 
                       <button
                         type="button"
-                        onClick={() => removeFromCart(item.key)}
+                        onClick={() => {
+                          removeFromCart(item.key);
+                          showReviewToast("Product removed from cart", 3000, "info");
+                        }}
                         aria-label={`Remove ${item.name}`}
                         className="absolute left-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-white text-lg leading-none shadow"
                       >
@@ -413,7 +397,6 @@ const Cartpage = () => {
                         value={couponCode}
                         onChange={(e) => {
                           setCouponCode(e.target.value);
-                          setCouponMessage("");
                         }}
                         disabled={!!appliedCoupon || couponLoading}
                         placeholder="Enter coupon code"
@@ -440,18 +423,6 @@ const Cartpage = () => {
                     </div>
                   </form>
 
-                  {couponMessage && (
-                    <p
-                      className={`mt-2 text-xs ${
-                        messageType.coupon === "success"
-                          ? "text-green-600"
-                          : "text-red-500"
-                      }`}
-                    >
-                      {couponMessage}
-                    </p>
-                  )}
-
                   {appliedCoupon && (
                     <p className="mt-2 text-xs font-semibold text-green-600">
                       Coupon {appliedCoupon.code} applied: ৳
@@ -475,7 +446,6 @@ const Cartpage = () => {
                         value={voucherCode}
                         onChange={(e) => {
                           setVoucherCode(e.target.value);
-                          setVoucherMessage("");
                         }}
                         disabled={!!appliedVoucher || voucherLoading}
                         placeholder="Enter gift voucher"
@@ -501,18 +471,6 @@ const Cartpage = () => {
                       )}
                     </div>
                   </form>
-
-                  {voucherMessage && (
-                    <p
-                      className={`mt-2 text-xs ${
-                        messageType.voucher === "success"
-                          ? "text-green-600"
-                          : "text-red-500"
-                      }`}
-                    >
-                      {voucherMessage}
-                    </p>
-                  )}
 
                   {appliedVoucher && (
                     <p className="mt-2 text-xs font-semibold text-green-600">

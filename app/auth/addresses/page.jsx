@@ -17,8 +17,13 @@ import {
   LuUser,
 } from "react-icons/lu";
 
+import { showReviewToast } from "../../Componant/Layout/showReviewToast";
+
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
+
+// Component-এর বাইরে রাখা, তাই useCallback-এর dependency লাগে না
+const showMessage = (type, text) => showReviewToast(text, 4000, type);
 
 const INITIAL_FORM = {
   fullName: "",
@@ -39,18 +44,6 @@ export default function AddressPage() {
   const [saving, setSaving] = useState(false);
   const [actionId, setActionId] = useState(null);
   const [showForm, setShowForm] = useState(false);
-
-  const [message, setMessage] = useState({
-    type: "",
-    text: "",
-  });
-
-  const showMessage = (type, text) => {
-    setMessage({ type, text });
-    setTimeout(() => {
-      setMessage({ type: "", text: "" });
-    }, 3000);
-  };
 
   // =====================================
   // GET ADDRESSES
@@ -301,25 +294,6 @@ export default function AddressPage() {
             </button>
           )}
         </div>
-
-        {/* MESSAGE */}
-
-        {message.text && (
-          <div
-            className={`mb-5 flex items-center gap-2 rounded-xl border px-4 py-3 text-sm ${
-              message.type === "success"
-                ? "border-green-200 bg-green-50 text-green-700"
-                : "border-red-200 bg-red-50 text-red-700"
-            }`}
-          >
-            {message.type === "success" ? (
-              <LuCheck size={18} />
-            ) : (
-              <LuX size={18} />
-            )}
-            {message.text}
-          </div>
-        )}
 
         {/* ADDRESS FORM */}
 

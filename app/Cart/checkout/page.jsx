@@ -1,8 +1,8 @@
+
 /* eslint-disable react-hooks/purity */
+/* eslint-disable react-hooks/set-state-in-effect */
 
 "use client";
-
-/* eslint-disable react-hooks/set-state-in-effect */
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -21,6 +21,7 @@ const API =
 
 const AUTH = `${API}/auth`;
 const ORDERS = `${API}/order`;
+const COUPONS = `${API}/coupons`;
 
 // ==========================================
 // API HELPER - EXPRESS SESSION
@@ -42,6 +43,7 @@ async function api(url, options = {}) {
     const error = new Error(
       data.message || "Something went wrong"
     );
+
     error.status = response.status;
     throw error;
   }
@@ -73,7 +75,8 @@ const PAYMENT_METHODS = [
   {
     value: "partial_payment",
     title: "Partial Payment",
-    description: "Pay an advance amount now and the remaining amount later.",
+    description:
+      "Pay an advance amount now and the remaining amount later.",
   },
 ];
 
@@ -158,6 +161,7 @@ function Card({ step, title, children }) {
         </span>
         {title}
       </h2>
+
       {children}
     </section>
   );
@@ -182,6 +186,7 @@ function Option({
         <span className="block text-sm font-semibold">
           {title}
         </span>
+
         {subtitle && (
           <span className="block text-xs text-gray-400">
             {subtitle}
@@ -209,6 +214,7 @@ function Field({ label, required, children }) {
           <span className="text-red-500"> *</span>
         )}
       </span>
+
       {children}
     </label>
   );
@@ -405,6 +411,7 @@ function VariantSelector({
       ) : (
         <p className="rounded-md bg-green-50 px-2 py-1.5 text-[11px] text-green-700">
           ✓ Variant Available
+
           {variant.stock != null && (
             <span className="ml-2">
               Stock: {variant.stock}
@@ -478,6 +485,33 @@ export default function CheckoutPage() {
   const [error, setError] = useState("");
 
   const checkoutKey = useRef("");
+
+  // ========================================
+  // COUPON STATES
+  // ========================================
+
+  const [couponCode, setCouponCode] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [couponDiscount, setCouponDiscount] = useState(0);
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [couponError, setCouponError] = useState("");
+  const [couponMessage, setCouponMessage] = useState("");
+
+  const autoCouponRef = useRef("");
+  const couponRequestRef = useRef(0);
+
+  // ========================================
+  // URL COUPON
+  // ========================================
+
+  const [urlCoupon, setUrlCoupon] = useState("");
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setUrlCoupon(
+      (params.get("coupon") || "").trim().toUpperCase()
+    );
+  }, []);
 
   // ========================================
   // CART ITEMS
@@ -572,16 +606,21 @@ export default function CheckoutPage() {
     0
   );
 
+  const discount = Math.min(
+    Math.max(0, Number(couponDiscount) || 0),
+    subTotal
+  );
+
   const deliveryCharge =
     deliveryMethod === "courier_service"
       ? Number(service?.charge || 0)
       : 0;
 
-  const total = subTotal + deliveryCharge;
-
-  // COD: full amount remains due
-  // Online: full amount payable
-  // Partial: backend-configured advance payable
+  // Discount is applied before delivery fee.
+  const total = Math.max(
+    0,
+    subTotal - discount + deliveryCharge
+  );
 
   const payableNow =
     paymentMethod === "cash_on_delivery"
@@ -591,6 +630,133 @@ export default function CheckoutPage() {
         : Number(partialAmount || 0);
 
   const dueAmount = Math.max(0, total - payableNow);
+
+  // ========================================
+  // COUPON APPLY
+  // ========================================
+
+  async function applyCoupon(code = couponCode) {
+    const normalizedCode = String(code || "")
+      .trim()
+      .toUpperCase();
+
+    if (!normalizedCode) {
+      setCouponError("Please enter a coupon code.");
+      return;
+    }
+
+    if (subTotal <= 0) {
+      setCouponError("Your cart is empty.");
+      return;
+    }
+
+    const requestId = ++couponRequestRef.current;
+
+    setCouponLoading(true);
+    setCouponError("");
+    setCouponMessage("");
+
+    // Remove old discount while validating new code.
+    setAppliedCoupon(null);
+    setCouponDiscount(0);
+
+    try {
+      const response = await api(`${COUPONS}/apply`, {
+        method: "POST",
+        body: JSON.stringify({
+          code: normalizedCode,
+          subtotal: subTotal,
+        }),
+      });
+
+      // Ignore older requests.
+      if (requestId !== couponRequestRef.current) {
+        return;
+      }
+
+      const result = response.data || {};
+
+      const discountValue = Number(result.discount);
+
+      if (
+        !Number.isFinite(discountValue) ||
+        discountValue < 0
+      ) {
+        throw new Error(
+          "Invalid coupon response from server."
+        );
+      }
+
+      const safeDiscount = Math.min(
+        Math.round(discountValue),
+        subTotal
+      );
+
+      setAppliedCoupon({
+        couponId: result.couponId || null,
+        code: result.code || normalizedCode,
+      });
+
+      setCouponCode(result.code || normalizedCode);
+      setCouponDiscount(safeDiscount);
+
+      setCouponMessage(
+        response.message || "Coupon applied successfully."
+      );
+    } catch (err) {
+      if (requestId !== couponRequestRef.current) {
+        return;
+      }
+
+      setAppliedCoupon(null);
+      setCouponDiscount(0);
+      setCouponError(
+        err.message || "Unable to apply coupon."
+      );
+    } finally {
+      if (requestId === couponRequestRef.current) {
+        setCouponLoading(false);
+      }
+    }
+  }
+
+  // ========================================
+  // REMOVE COUPON
+  // ========================================
+
+  function removeCoupon() {
+    couponRequestRef.current += 1;
+
+    setAppliedCoupon(null);
+    setCouponDiscount(0);
+    setCouponCode("");
+    setCouponError("");
+    setCouponMessage("");
+    setCouponLoading(false);
+
+    autoCouponRef.current = "REMOVED";
+  }
+
+  // ========================================
+  // AUTO APPLY URL COUPON
+  // ========================================
+
+  useEffect(() => {
+    if (!mounted || !urlCoupon || subTotal <= 0) {
+      return;
+    }
+
+    const requestKey = `${urlCoupon}:${subTotal}`;
+
+    if (autoCouponRef.current === requestKey) {
+      return;
+    }
+
+    autoCouponRef.current = requestKey;
+    setCouponCode(urlCoupon);
+
+    applyCoupon(urlCoupon);
+  }, [mounted, urlCoupon, subTotal]);
 
   // ========================================
   // SESSION & ADDRESS INITIALIZATION
@@ -623,6 +789,7 @@ export default function CheckoutPage() {
           router.replace(
             "/login?redirect=/cart/checkout"
           );
+
           return;
         }
       } finally {
@@ -659,7 +826,6 @@ export default function CheckoutPage() {
         setServiceCode(data.services?.[0]?.code || "");
         setStores(data.stores || []);
 
-        // Backend must return the configured partial amount.
         const advance =
           data.partialAmount ??
           data.partialPaymentAmount ??
@@ -724,6 +890,10 @@ export default function CheckoutPage() {
       return fail("Your cart is empty");
     }
 
+    if (couponLoading) {
+      return fail("Please wait while coupon is being verified.");
+    }
+
     const unselected = items.find(
       (item) => !item.ready
     );
@@ -782,7 +952,11 @@ export default function CheckoutPage() {
 
     if (
       paymentMethod === "partial_payment" &&
-      (!partialAmount || partialAmount <= 0 || partialAmount >= total)
+      (
+        !partialAmount ||
+        partialAmount <= 0 ||
+        partialAmount >= total
+      )
     ) {
       return fail(
         "Partial payment amount is not configured correctly. Please contact support."
@@ -823,7 +997,6 @@ export default function CheckoutPage() {
 
         district: address.district || "",
 
-        // Send both names for compatibility with controller versions.
         area: address.area || "",
         selectArea: address.area || "",
 
@@ -841,8 +1014,15 @@ export default function CheckoutPage() {
 
         termsAgreed: agreed,
 
+        // Frontend display total.
+        // Backend must recalculate this from DB prices.
         expectedTotal: total,
 
+        // Coupon information.
+        couponCode: appliedCoupon?.code || "",
+        couponId: appliedCoupon?.couponId || null,
+
+        // Item information.
         items: items.map((item) => ({
           ...item.order,
           quantity: item.quantity,
@@ -856,7 +1036,6 @@ export default function CheckoutPage() {
             ? ""
             : paymentGateway,
 
-        // Backend must calculate/verify actual payment amount.
         paymentAmount: payableNow,
       };
 
@@ -889,9 +1068,7 @@ export default function CheckoutPage() {
         data.url ||
         data.data?.url;
 
-      if (
-        paymentMethod !== "cash_on_delivery"
-      ) {
+      if (paymentMethod !== "cash_on_delivery") {
         if (!gatewayUrl) {
           throw new Error(
             "Payment gateway URL was not returned by the server."
@@ -903,7 +1080,7 @@ export default function CheckoutPage() {
         return;
       }
 
-      // COD order: no gateway redirect.
+      // COD order.
       clearCart?.();
 
       const orderId =
@@ -921,6 +1098,7 @@ export default function CheckoutPage() {
         router.push(
           "/login?redirect=/cart/checkout"
         );
+
         return;
       }
 
@@ -1178,6 +1356,7 @@ export default function CheckoutPage() {
                             setSaveAddress(e.target.checked)
                           }
                         />
+
                         Save this address
                       </label>
                     </>
@@ -1281,6 +1460,7 @@ export default function CheckoutPage() {
                       <span className="text-gray-500">
                         Order Total
                       </span>
+
                       <b>{taka(total)}</b>
                     </div>
 
@@ -1288,6 +1468,7 @@ export default function CheckoutPage() {
                       <span className="text-gray-500">
                         Pay Now
                       </span>
+
                       <b className="text-[#a87838]">
                         {taka(payableNow)}
                       </b>
@@ -1298,6 +1479,7 @@ export default function CheckoutPage() {
                         <span className="text-gray-500">
                           Remaining Due
                         </span>
+
                         <b>{taka(dueAmount)}</b>
                       </div>
                     )}
@@ -1437,6 +1619,114 @@ export default function CheckoutPage() {
 
             </ul>
 
+            {/* COUPON SECTION */}
+
+            <div className="mt-5 border-y border-dashed border-gray-200 py-4">
+
+              <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-gray-800">
+                <span>🎟️</span>
+                Apply Coupon
+              </h3>
+
+              {appliedCoupon ? (
+                <div className="rounded-xl border border-green-200 bg-green-50 p-3">
+
+                  <div className="flex items-center justify-between gap-2">
+
+                    <div className="flex min-w-0 items-center gap-2">
+
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700">
+                        ✓
+                      </span>
+
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-green-800">
+                          {appliedCoupon.code}
+                        </p>
+
+                        <p className="text-[11px] text-green-600">
+                          Coupon applied successfully
+                        </p>
+                      </div>
+
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={removeCoupon}
+                      className="shrink-0 text-xs font-semibold text-red-500 hover:text-red-700"
+                    >
+                      Remove
+                    </button>
+
+                  </div>
+
+                  <div className="mt-3 flex justify-between border-t border-green-200 pt-2 text-xs text-green-700">
+                    <span>You saved</span>
+                    <b>{taka(discount)}</b>
+                  </div>
+
+                </div>
+              ) : (
+                <div className="flex gap-2">
+
+                  <input
+                    type="text"
+                    value={couponCode}
+                    onChange={(e) => {
+                      setCouponCode(
+                        e.target.value.toUpperCase()
+                      );
+
+                      setCouponError("");
+                      setCouponMessage("");
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        applyCoupon();
+                      }
+                    }}
+                    placeholder="Enter coupon code"
+                    disabled={couponLoading}
+                    className="min-w-0 flex-1 rounded-xl border border-gray-200 px-3 py-2.5 text-xs uppercase outline-none focus:border-[#d4a878] disabled:bg-gray-50"
+                  />
+
+                  <button
+                    type="button"
+                    disabled={couponLoading || !couponCode.trim()}
+                    onClick={() => applyCoupon()}
+                    className="rounded-xl bg-[#d4a878] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#bd925d] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {couponLoading ? "Checking..." : "Apply"}
+                  </button>
+
+                </div>
+              )}
+
+              {couponLoading && (
+                <p className="mt-2 text-[11px] text-gray-400">
+                  Verifying coupon...
+                </p>
+              )}
+
+              {couponError && (
+                <p
+                  role="alert"
+                  className="mt-2 rounded-lg bg-red-50 p-2 text-xs text-red-600"
+                >
+                  {couponError}
+                </p>
+              )}
+
+              {couponMessage && appliedCoupon && (
+                <p className="mt-2 text-xs text-green-600">
+                  {couponMessage}
+                </p>
+              )}
+
+            </div>
+
             {/* PRICE SUMMARY */}
 
             <div className="mt-4 space-y-2 border-t pt-4 text-sm text-gray-500">
@@ -1445,6 +1735,13 @@ export default function CheckoutPage() {
                 <span>Subtotal</span>
                 <span>{taka(subTotal)}</span>
               </p>
+
+              {discount > 0 && (
+                <p className="flex justify-between text-green-600">
+                  <span>Coupon Discount</span>
+                  <span>-{taka(discount)}</span>
+                </p>
+              )}
 
               <p className="flex justify-between">
                 <span>Delivery Fee</span>
@@ -1458,6 +1755,7 @@ export default function CheckoutPage() {
 
               <p className="flex justify-between text-xs">
                 <span>Payment Method</span>
+
                 <span className="font-semibold text-gray-800">
                   {PAYMENT_METHODS.find(
                     (m) => m.value === paymentMethod
@@ -1469,6 +1767,7 @@ export default function CheckoutPage() {
                 <>
                   <p className="flex justify-between text-xs">
                     <span>Pay Now</span>
+
                     <b className="text-[#a87838]">
                       {taka(payableNow)}
                     </b>
@@ -1545,7 +1844,11 @@ export default function CheckoutPage() {
             <button
               type="button"
               onClick={submit}
-              disabled={submitting || !items.length}
+              disabled={
+                submitting ||
+                !items.length ||
+                couponLoading
+              }
               className="mt-4 w-full rounded-xl border border-[#d4a878] bg-[#fffaea] py-3 text-xs font-bold tracking-wider text-[#a87838] disabled:opacity-50"
             >
               {submitting

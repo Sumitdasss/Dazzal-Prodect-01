@@ -861,7 +861,7 @@ export default function ProductDetailsPage() {
 
     addTocart(createCartProduct());
 
-    router.push("/CheakOut");
+    router.push("/Cart/checkout");
   };
 
   // =====================================================

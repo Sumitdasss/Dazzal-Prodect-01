@@ -229,7 +229,7 @@ export default function RegisterPage() {
         <p className="text-center text-sm text-gray-600 mt-7">
           Already have an account?{" "}
           <Link
-            href="/login"
+            href="/auth/login"
             className="text-[#6b3b0a] font-semibold hover:underline"
           >
             Log In

@@ -787,7 +787,7 @@ export default function CheckoutPage() {
 
         if (err.status === 401) {
           router.replace(
-            "/login?redirect=/cart/checkout"
+            "/auth/login?redirect=/cart/checkout"
           );
 
           return;
@@ -1096,7 +1096,7 @@ export default function CheckoutPage() {
     } catch (err) {
       if (err.status === 401) {
         router.push(
-          "/login?redirect=/cart/checkout"
+          "/auth/login?redirect=/cart/checkout"
         );
 
         return;

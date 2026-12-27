@@ -10,6 +10,8 @@ import BestProduct from "../Componant/Layout/BestProduct"
 import AddProductPage from "../Componant/Layout/addproduct"
 import CategoryManagement from "../Componant/Layout/Animation"
 import {Banner} from "../Componant/Layout/Bannner"
+import FlashSale  from "../Componant/Layout/Flashsell"
+import AdminFlashSalePage from "../Componant/Layout/addflshsell"
 import "swiper/css";
 import "swiper/css/navigation";
 import "swiper/css/pagination";
@@ -127,9 +129,10 @@ const Page = () => {
 
       <Infinity />
       <CategoriesPage/>
-
+      <FlashSale/>
       <BestProduct/>
       <Banner/>
+<AdminFlashSalePage/>
       <CouponManagementPage/>
       <CategoryManagement/>
       <AddProductPage/>

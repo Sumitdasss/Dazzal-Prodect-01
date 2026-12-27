@@ -11,7 +11,7 @@ import useStore from "../../../Data/store";
 // API CONFIGURATION
 // ==========================================
 
-const API =  NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
 
 const FLASH_SALE_API = `${API}/Flashsell`;
 

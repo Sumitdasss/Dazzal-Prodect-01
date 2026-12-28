@@ -1,4 +1,3 @@
-
 /* eslint-disable react-hooks/set-state-in-effect */
 
 "use client";
@@ -22,7 +21,11 @@ import {
   Tag,
 } from "lucide-react";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/category";
+const BASE_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api")
+  .replace(/\/+$/, "")
+  .replace(/\/category$/, "");
+
+const API = `${BASE_URL}/category`;
 const MAX_BANNER_IMAGES = 8;
 
 const TYPES = {
@@ -58,6 +61,8 @@ const emptyBrandForm = {
 
 const slugify = (value = "") =>
   value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+const getBrandBanners = (brand) => brand?.brandBanners || brand?.banners || [];
 
 export default function CategoryManagement() {
   const [categories, setCategories] = useState([]);
@@ -109,7 +114,23 @@ export default function CategoryManagement() {
         cache: "no-store",
       });
 
-      setCategories(data.categories || []);
+      // প্রতিটা main category-র brand আলাদা route থেকে আনা হচ্ছে
+      const tree = await Promise.all(
+        (data.categories || []).map(async (main) => {
+          try {
+            const res = await request(
+              `${API}/getBrandsByMainCategory/${main._id}`,
+              { cache: "no-store" }
+            );
+
+            return { ...main, brands: res.brands || res.data || [] };
+          } catch {
+            return { ...main, brands: main.brands || [] };
+          }
+        })
+      );
+
+      setCategories(tree);
     } catch (err) {
       setError(err.message || "Server connection failed");
     } finally {
@@ -299,8 +320,8 @@ export default function CategoryManagement() {
       const endpoint = TYPES[categoryType].endpoint;
 
       const url = editingCategory
-        ? `${API}/${endpoint}/${editingCategory._id}`
-        : `${API}/${endpoint}`;
+        ? `${API}/category/${endpoint}/${editingCategory._id}`
+        : `${API}/category/${endpoint}`;
 
       const data = await request(url, {
         method: editingCategory ? "PUT" : "POST",
@@ -337,7 +358,7 @@ export default function CategoryManagement() {
 
     try {
       const endpoint = TYPES[type].endpoint;
-      const data = await request(`${API}/${endpoint}/${category._id}`, {
+      const data = await request(`${API}/category/${endpoint}/${category._id}`, {
         method: "DELETE",
       });
 
@@ -368,9 +389,9 @@ export default function CategoryManagement() {
     setEditingBrand(brand);
     setBrandParent(mainCategory);
 
-const existingBanners = (brand.banners || [])
-  .map(getImageUrl)
-  .filter(Boolean);
+    const existingBanners = getBrandBanners(brand)
+      .map(getImageUrl)
+      .filter(Boolean);
 
     setBrandForm({
       ...emptyBrandForm,
@@ -416,7 +437,9 @@ const existingBanners = (brand.banners || [])
       return {
         ...prev,
         brandImage: file,
-        brandImagePreview: file ? URL.createObjectURL(file) : null,
+        brandImagePreview: file
+          ? URL.createObjectURL(file)
+          : getImageUrl(editingBrand?.brandImage) || null,
       };
     });
   };
@@ -512,9 +535,12 @@ const existingBanners = (brand.banners || [])
         body.append("brandBanners", file);
       });
 
+      // Backend routes:
+      // POST  /api/category/createBrand
+      // PATCH /api/category/brand/:id
       const url = editingBrand
         ? `${API}/brand/${editingBrand._id}`
-        : `${API}/brand`;
+        : `${API}/createBrand`;
 
       const data = await request(url, {
         method: editingBrand ? "PATCH" : "POST",
@@ -657,7 +683,7 @@ const existingBanners = (brand.banners || [])
                     {brand.slug}
                   </p>
                   <p className="text-xs text-gray-400">
-                    {(brand.banners || []).length} banners 
+                    {getBrandBanners(brand).length} banners
                   </p>
                 </div>
 
@@ -1270,7 +1296,7 @@ const existingBanners = (brand.banners || [])
                   <div>
                     <label className="text-sm font-semibold">Brand Banner Images</label>
                     <p className="mt-1 text-xs text-gray-500">
-                      Upload up to 5 banner images for this brand.
+                      Upload up to 8 banner images for this brand.
                     </p>
                   </div>
 
@@ -1353,7 +1379,7 @@ const existingBanners = (brand.banners || [])
 
                 {brandForm.brandBannerPreviews.length >= MAX_BANNER_IMAGES && (
                   <p className="rounded-lg bg-amber-50 p-3 text-xs font-medium text-amber-700 dark:bg-amber-950/30 dark:text-amber-300">
-                    Maximum 5 brand banner images reached.
+                    Maximum 8 brand banner images reached.
                   </p>
                 )}
               </div>

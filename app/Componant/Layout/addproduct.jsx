@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/preserve-manual-memoization */
 /* eslint-disable react-hooks/set-state-in-effect */
 "use client";
 
@@ -111,37 +112,6 @@ const slugify = (text = "") =>
     .replace(/[^\w\s-]/g, "")
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-");
-
-const toBrandSlug = (value = "") =>
-  String(value)
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-
-const collectBrands = (nodes) => {
-  const map = new Map();
-
-  (nodes || []).forEach((node) => {
-    const list = [
-      ...(Array.isArray(node?.brands) ? node.brands : []),
-      ...(Array.isArray(node?.categoryBrands) ? node.categoryBrands : []),
-    ];
-
-    list.forEach((brand) => {
-      const name = String(
-        typeof brand === "string" ? brand : brand?.name || brand?.title || ""
-      ).trim();
-      const slug = toBrandSlug(name);
-
-      if (name && slug && !map.has(slug)) map.set(slug, name);
-    });
-  });
-
-  return [...map.entries()]
-    .map(([slug, name]) => ({ slug, name }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-};
 
 const PRODUCT_FLAGS = [
   { name: "isActive", label: "Active" },
@@ -490,6 +460,7 @@ export default function AddProductPage() {
         updated.slug = slugify(value);
       }
       if (name === "category") {
+        updated.brand = "";
         updated.subCategory = "";
         updated.childCategory = "";
         updated.subChildCategory = "";
@@ -919,6 +890,14 @@ export default function AddProductPage() {
       showReviewToast("Choose at least one product image", 8000, "error");
       return;
     }
+    if (!formData.category) {
+      showReviewToast("Select a main category", 8000, "error");
+      return;
+    }
+    if (!availableBrands.some((b) => b._id === formData.brand)) {
+      showReviewToast("Select a brand from this category", 8000, "error");
+      return;
+    }
     const rating = parseFloat(formData.rating);
     if (Number.isNaN(rating) || rating < 0 || rating > 5) {
       showReviewToast("Rating must be between 0 and 5", 8000, "error");
@@ -1191,6 +1170,7 @@ export default function AddProductPage() {
       setFormData((prev) => ({
         ...prev,
         category: newCategory._id,
+        brand: "",
         subCategory: "",
         childCategory: "",
         subChildCategory: "",
@@ -1391,16 +1371,13 @@ export default function AddProductPage() {
     setEditOriginalImage(item.image || item.thumbnail || "");
     setEditImagePreview(item.image || item.thumbnail || "");
     setEditImage(null);
-    setEditOriginalBanner(
-      Array.isArray(item.bannerImages)
-        ? item.bannerImages[0]
-        : item.bannerImage || ""
-    );
-    setEditBannerPreview(
-      Array.isArray(item.bannerImages)
-        ? item.bannerImages[0]
-        : item.bannerImage || ""
-    );
+    const firstBanner = Array.isArray(item.bannerImages)
+      ? item.bannerImages[0]
+      : item.bannerImage;
+    const bannerUrl =
+      typeof firstBanner === "string" ? firstBanner : firstBanner?.url || "";
+    setEditOriginalBanner(bannerUrl);
+    setEditBannerPreview(bannerUrl);
     setEditBannerImage(null);
   };
 
@@ -1549,6 +1526,7 @@ export default function AddProductPage() {
         const next = { ...prev };
         if (level === "main" && prev.category === id) {
           next.category = "";
+          next.brand = "";
           next.subCategory = "";
           next.childCategory = "";
           next.subChildCategory = "";
@@ -1584,9 +1562,10 @@ export default function AddProductPage() {
     childCategories.find((c) => c._id === formData.childCategory)?.name ||
     "";
 
+  // Selected main category-র brand গুলো (tree API থেকেই আসে)
   const availableBrands = useMemo(
-    () => collectBrands(categories),
-    [categories]
+    () => categories.find((c) => c._id === formData.category)?.brands || [],
+    [categories, formData.category]
   );
 
   // ==============================
@@ -1837,19 +1816,27 @@ export default function AddProductPage() {
                 <label className="mb-1.5 block text-sm font-medium text-slate-700">
                   Brand
                 </label>
-                <input
-                  list="brand-options"
+                <select
                   name="brand"
                   value={formData.brand}
                   onChange={handleChange}
-                  placeholder="OnePlus / Apple / ..."
+                  disabled={!formData.category || availableBrands.length === 0}
                   className="input-field"
-                />
-                <datalist id="brand-options">
+                  required
+                >
+                  <option value="">
+                    {!formData.category
+                      ? "Select main category first"
+                      : availableBrands.length === 0
+                        ? "No brand in this category"
+                        : "Select brand"}
+                  </option>
                   {availableBrands.map((b) => (
-                    <option key={b.slug} value={b.name} />
+                    <option key={b._id} value={b._id}>
+                      {b.name}
+                    </option>
                   ))}
-                </datalist>
+                </select>
               </div>
               <Input
                 label="SKU"
@@ -3451,3 +3438,5 @@ function Modal({ open, title, onClose, children }) {
     </div>
   );
 }
+
+

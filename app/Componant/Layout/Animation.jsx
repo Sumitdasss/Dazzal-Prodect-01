@@ -110,7 +110,7 @@ export default function CategoryManagement() {
       setLoading(true);
       setError("");
 
-      const data = await request(`${API}/category/tree`, {
+      const data = await request(`${API}/tree`, {
         cache: "no-store",
       });
 

@@ -364,9 +364,10 @@ export default function AddProductPage() {
   // ==============================
   // LOAD CATEGORIES
   // ==============================
-  const loadCategories = useCallback(async () => {
+  // silent: true হলে "Loading..." না দেখিয়ে background-এ refresh হবে
+  const loadCategories = useCallback(async ({ silent = false } = {}) => {
     try {
-      setCategoriesLoading(true);
+      if (!silent) setCategoriesLoading(true);
       setCategoriesError("");
       const response = await authFetch(CATEGORY_API.tree, {
         method: "GET",
@@ -377,7 +378,11 @@ export default function AddProductPage() {
       setCategories(pickTree(data));
     } catch (error) {
       console.error("Load categories error:", error);
-      setCategoriesError(error.message || "Could not load categories");
+      if (silent) {
+        showReviewToast("Could not refresh categories", 8000, "error");
+      } else {
+        setCategoriesError(error.message || "Could not load categories");
+      }
     } finally {
       setCategoriesLoading(false);
     }
@@ -1281,7 +1286,7 @@ export default function AddProductPage() {
       const created = pickCreated(data);
       if (!created?._id) throw new Error("Invalid child category response");
 
-      await loadCategories();
+      loadCategories({ silent: true }); // await ছাড়া
       setFormData((prev) => ({
         ...prev,
         childCategory: created._id,
@@ -1335,7 +1340,7 @@ export default function AddProductPage() {
       if (!created?._id)
         throw new Error("Invalid sub child category response");
 
-      await loadCategories();
+      loadCategories({ silent: true }); // await ছাড়া
       setFormData((prev) => ({
         ...prev,
         subChildCategory: created._id,
@@ -1483,7 +1488,7 @@ export default function AddProductPage() {
       if (!response.ok)
         throw new Error(data?.message || "Could not update category");
 
-      await loadCategories();
+      loadCategories({ silent: true }); // await ছাড়া
       showReviewToast("Category updated", 6000, "success");
       closeEditModal();
     } catch (error) {
@@ -1543,7 +1548,8 @@ export default function AddProductPage() {
         return next;
       });
 
-      await loadCategories();
+      setCategories((prev) => removeNodeFromTree(prev, id));
+      loadCategories({ silent: true }); // await ছাড়া
       setDeleteTarget(null);
       showReviewToast("Category deleted", 6000, "success");
     } catch (error) {
@@ -3438,5 +3444,3 @@ function Modal({ open, title, onClose, children }) {
     </div>
   );
 }
-
-

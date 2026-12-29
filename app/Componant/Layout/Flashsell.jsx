@@ -549,7 +549,7 @@ export default function FlashSale() {
   return (
     <section className="bg-[#6b3f0f] px-4 py-8">
 
-      <div className="mx-auto max-w-7xl">
+      <div className="mx-auto max-w-360">
 
         {/* HEADER */}
 

@@ -57,7 +57,7 @@ export default function CategoriesPage() {
   }, []);
 
   return (
-    <main className="mx-auto max-w-[1300px] px-5 py-8">
+    <main className="mx-auto max-w-[1440px] px-5 py-8">
 
       {/* Breadcrumb Path */}
       <div className="mb-5 flex items-center gap-2 text-sm">

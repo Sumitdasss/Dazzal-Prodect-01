@@ -9,9 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 // API CONFIGURATION
 // ==========================================
 
-const BASE =
- "http://localhost:4000/api";
-
+const BASE =(process.env.NEXT_PUBLIC_API_URL|| "http://localhost:4000/api" )
 const API = `${BASE}/Flashsell`;
 const PRODUCTS_API = `${BASE}/products/search`;
 

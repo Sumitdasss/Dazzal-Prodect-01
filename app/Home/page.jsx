@@ -16,6 +16,8 @@ import AdminTrendingPage from "../Componant/Layout/addTrending"
 import TrendingSection from "../Componant/Layout/Trendingpage"
 import AdminReelsPage from "../Componant/Layout/addReel"
 import ReelsPage from "../Componant/Layout/Reel"
+import HomeBrandAdminPage from "../Componant/Layout/HomeBrandadd"
+import HomepageBrandSection from "../Componant/Layout/HomepageBrandSection"
 import "swiper/css";
 import "swiper/css/navigation";
 import "swiper/css/pagination";
@@ -137,6 +139,8 @@ const Page = () => {
       <BestProduct/>
       <TrendingSection/>
       <ReelsPage/>
+      <HomepageBrandSection/>
+      <HomeBrandAdminPage/>
 <AdminReelsPage/>
       <AdminTrendingPage/>
 <AdminFlashSalePage/>

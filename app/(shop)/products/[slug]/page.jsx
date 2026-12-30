@@ -148,11 +148,21 @@ function normalizeSpecGroups(product) {
         id: group?._id || `group-${gIndex}`,
         category: String(group?.category || "").trim(),
         items: (Array.isArray(group?.items) ? group.items : [])
-          .map((item, iIndex) => ({
-            id: item?._id || `item-${gIndex}-${iIndex}`,
-            key: String(item?.key || "").trim(),
-            value: String(item?.value || "").trim(),
-          }))
+          .map((item, iIndex) => {
+            const key = String(item?.key || "").trim();
+            const originalValue = String(item?.value || "").trim();
+            const brandInfo = getBrandInfo(product);
+
+            return {
+              id: item?._id || `item-${gIndex}-${iIndex}`,
+              key,
+              value:
+                key.toLowerCase() === "brand"
+                  ? brandInfo.name ||
+                    (isObjectIdString(originalValue) ? "" : originalValue)
+                  : originalValue,
+            };
+          })
           .filter((item) => item.key && item.value),
       }))
       .filter((group) => group.category && group.items.length);
@@ -164,10 +174,7 @@ function normalizeSpecGroups(product) {
     {
       id: "brand",
       key: "Brand",
-      value:
-        typeof product.brand === "object"
-          ? product.brand?.name
-          : product.brand || "",
+      value: getBrandInfo(product).name,
     },
     {
       id: "model",
@@ -247,6 +254,41 @@ const toSlug = (value) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
+// =====================================================
+// BRAND NORMALIZER
+// =====================================================
+
+// MongoDB ObjectId হলে সেটিকে কখনো Brand name হিসেবে দেখাব না।
+const isObjectIdString = (value) =>
+  typeof value === "string" && /^[a-f0-9]{24}$/i.test(value.trim());
+
+function getBrandInfo(product) {
+  const rawBrand = product?.brand;
+
+  const populatedBrand =
+    rawBrand && typeof rawBrand === "object" && !Array.isArray(rawBrand)
+      ? rawBrand
+      : null;
+
+  const rawBrandName =
+    populatedBrand?.name ||
+    (typeof rawBrand === "string" && !isObjectIdString(rawBrand)
+      ? rawBrand
+      : "");
+
+  const slug = String(
+    populatedBrand?.slug || product?.brandSlug || toSlug(rawBrandName)
+  )
+    .trim()
+    .toLowerCase();
+
+  // Populate না থাকলে brandSlug থেকে readable fallback।
+  // সঠিক Brand name পেতে Backend-এ .populate("brand", "name slug") লাগবে।
+  const name = String(rawBrandName || (slug ? humanize(slug) : "")).trim();
+
+  return { name, slug };
+}
+
 function buildBreadcrumbs(product, from) {
   const home = { label: "Home", href: "/" };
   const current = { label: product.name };
@@ -271,12 +313,7 @@ function buildBreadcrumbs(product, from) {
     (node) => node && typeof node === "object" && node.slug && node.name
   );
 
-  const brandName =
-    typeof product.brand === "object"
-      ? product.brand?.name || ""
-      : String(product.brand || "").trim();
-
-  const brandSlug = (product.brandSlug || toSlug(brandName)).toLowerCase();
+  const { name: brandName, slug: brandSlug } = getBrandInfo(product);
 
   const labelFor = (segment) => {
     const lower = segment.toLowerCase();
@@ -910,10 +947,8 @@ export default function ProductDetailsPage() {
         _id: product._id,
         name: product.name,
         slug: product.slug || product._id,
-        brand:
-          typeof product.brand === "object"
-            ? product.brand?.name || ""
-            : product.brand || "",
+        brand: getBrandInfo(product).name,
+        brandSlug: getBrandInfo(product).slug,
         price: Number(product.price || 0),
         discountPrice:
           product.discountPrice != null
@@ -1000,10 +1035,7 @@ export default function ProductDetailsPage() {
 
   const breadcrumbs = buildBreadcrumbs(product, from);
 
-  const brandName =
-    typeof product.brand === "object"
-      ? product.brand?.name || ""
-      : product.brand || "";
+  const { name: brandName, slug: brandSlug } = getBrandInfo(product);
 
   const purchaseDisabled =
     currentStock <= 0 || (hasVariants && !selectedVariant);
@@ -1106,9 +1138,18 @@ export default function ProductDetailsPage() {
                 {brandName && (
                   <p className="mt-1.5 text-sm text-gray-500">
                     By:{" "}
-                    <span className="font-semibold text-[#a77916]">
-                      {brandName}
-                    </span>
+                    {brandSlug ? (
+                      <Link
+                        href={`/brands/${brandSlug}`}
+                        className="font-semibold text-[#a77916] transition hover:text-orange-700 hover:underline"
+                      >
+                        {brandName}
+                      </Link>
+                    ) : (
+                      <span className="font-semibold text-[#a77916]">
+                        {brandName}
+                      </span>
+                    )}
                   </p>
                 )}
               </div>

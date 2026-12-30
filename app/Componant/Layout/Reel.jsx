@@ -1,3 +1,4 @@
+
 /* eslint-disable react-hooks/set-state-in-effect */
 
 "use client";
@@ -5,9 +6,11 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import useStore from "../../../Data/store";
+
 // Swiper
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Pagination, FreeMode } from "swiper/modules";
+
 import "swiper/css";
 import "swiper/css/pagination";
 import "swiper/css/free-mode";
@@ -49,7 +52,9 @@ async function reelApi(path = "", options = {}) {
   const json = await res.json().catch(() => ({}));
 
   if (!res.ok) {
-    throw new Error(json.message || `Request failed (${res.status})`);
+    throw new Error(
+      json.message || `Request failed (${res.status})`
+    );
   }
 
   return json.data;
@@ -64,6 +69,7 @@ const taka = (n) =>
 
 const productLink = (p) => {
   if (!p?.slug) return "/";
+
   return `/products/${p.slug}${
     p.variantId ? `?variant=${p.variantId}` : ""
   }`;
@@ -80,74 +86,122 @@ function ReelPlayer({ reels, index, setIndex, onClose }) {
   const videoRef = useRef(null);
   const touchY = useRef(null);
 
-  const [muted, setMuted] = useState(true);
+  // Sound ON by default
+  const [muted, setMuted] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [videoError, setVideoError] = useState(false);
 
   const reel = reels[index];
   const p = reel?.product;
 
+  // ========================================
+  // REEL NAVIGATION
+  // ========================================
+
   const go = useCallback(
     (step) => {
       setIndex((current) =>
-        Math.min(Math.max(current + step, 0), reels.length - 1)
+        Math.min(
+          Math.max(current + step, 0),
+          reels.length - 1
+        )
       );
     },
     [reels.length, setIndex]
   );
 
-  // Prevent background scroll
+  // ========================================
+  // PREVENT BACKGROUND SCROLL
+  // ========================================
+
   useEffect(() => {
     const oldOverflow = document.body.style.overflow;
+
     document.body.style.overflow = "hidden";
+
     return () => {
       document.body.style.overflow = oldOverflow;
     };
   }, []);
 
-  // Keyboard navigation
+  // ========================================
+  // KEYBOARD NAVIGATION
+  // ========================================
+
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === "Escape") onClose();
-      if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      if (e.key === "Escape") {
+        onClose();
+      }
+
+      if (
+        e.key === "ArrowUp" ||
+        e.key === "ArrowDown"
+      ) {
         e.preventDefault();
         go(e.key === "ArrowUp" ? -1 : 1);
       }
     };
+
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+
+    return () => {
+      window.removeEventListener("keydown", onKey);
+    };
   }, [go, onClose]);
 
-  // Reset video state on reel change
+  // ========================================
+  // VIDEO CHANGE
+  // ========================================
+
   useEffect(() => {
+    const video = videoRef.current;
+
     setVideoError(false);
     setPlaying(false);
 
-    const video = videoRef.current;
     if (!video) return;
 
-    video.muted = true;
+    // Keep current sound preference.
+    video.muted = muted;
+    video.volume = 1;
 
     const playVideo = async () => {
       try {
         await video.play();
       } catch (error) {
+        // Sound autoplay may be blocked by browser.
         if (error?.name !== "AbortError") {
-          console.warn("Video autoplay unavailable:", error);
+          console.warn(
+            "Video autoplay unavailable:",
+            error
+          );
         }
       }
     };
 
     playVideo();
-  }, [reel?._id]);
+
+    return () => {
+      video.pause();
+    };
+  }, [reel?._id, muted]);
+
+  // ========================================
+  // PLAY / PAUSE
+  // ========================================
 
   const togglePlayback = async () => {
     const video = videoRef.current;
+
     if (!video) return;
 
     try {
-      if (video.paused) await video.play();
-      else video.pause();
+      if (video.paused) {
+        await video.play();
+      } else {
+        video.pause();
+      }
     } catch (error) {
       if (error?.name !== "AbortError") {
         console.error("Video playback error:", error);
@@ -155,21 +209,57 @@ function ReelPlayer({ reels, index, setIndex, onClose }) {
     }
   };
 
+  // ========================================
+  // SOUND ON / OFF
+  // ========================================
+
   const toggleSound = async () => {
     const video = videoRef.current;
+
     if (!video) return;
 
     const nextMuted = !muted;
-    setMuted(nextMuted);
-    video.muted = nextMuted;
 
+    setMuted(nextMuted);
+
+    video.muted = nextMuted;
+    video.volume = 1;
+
+    // If video is paused, start playing.
     if (video.paused) {
       try {
         await video.play();
       } catch (error) {
         if (error?.name !== "AbortError") {
-          console.warn("Could not start video:", error);
+          console.warn(
+            "Could not start video:",
+            error
+          );
         }
+      }
+    }
+  };
+
+  // ========================================
+  // RETRY VIDEO
+  // ========================================
+
+  const retryVideo = async () => {
+    const video = videoRef.current;
+
+    if (!video) return;
+
+    setVideoError(false);
+
+    video.muted = muted;
+    video.volume = 1;
+
+    try {
+      video.load();
+      await video.play();
+    } catch (error) {
+      if (error?.name !== "AbortError") {
+        console.error("Video retry error:", error);
       }
     }
   };
@@ -223,11 +313,19 @@ function ReelPlayer({ reels, index, setIndex, onClose }) {
         }}
         onTouchEnd={(e) => {
           if (touchY.current === null) return;
-          const diff = touchY.current - e.changedTouches[0].clientY;
-          if (Math.abs(diff) > 50) go(diff > 0 ? 1 : -1);
+
+          const diff =
+            touchY.current -
+            e.changedTouches[0].clientY;
+
+          if (Math.abs(diff) > 50) {
+            go(diff > 0 ? 1 : -1);
+          }
+
           touchY.current = null;
         }}
       >
+        {/* Video */}
         <video
           key={reel._id}
           ref={videoRef}
@@ -250,18 +348,13 @@ function ReelPlayer({ reels, index, setIndex, onClose }) {
         {videoError && (
           <div className="absolute inset-0 grid place-items-center bg-black/70 p-5 text-center text-white">
             <div>
-              <p className="font-semibold">ভিডিও লোড করা যাচ্ছে না।</p>
+              <p className="font-semibold">
+                ভিডিও লোড করা যাচ্ছে না।
+              </p>
+
               <button
                 type="button"
-                onClick={() => {
-                  const video = videoRef.current;
-                  if (!video) return;
-                  setVideoError(false);
-                  video.load();
-                  video.play().catch((error) => {
-                    if (error?.name !== "AbortError") console.error(error);
-                  });
-                }}
+                onClick={retryVideo}
                 className="mt-3 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-black"
               >
                 Retry
@@ -282,12 +375,12 @@ function ReelPlayer({ reels, index, setIndex, onClose }) {
           </button>
         )}
 
-        {/* Sound */}
+        {/* Sound Button */}
         <button
           type="button"
           aria-label={muted ? "Unmute" : "Mute"}
           onClick={toggleSound}
-          className="absolute left-4 top-4 z-20 grid h-10 w-10 place-items-center rounded-full bg-black/50 text-white backdrop-blur-sm"
+          className="absolute left-4 top-4 z-20 grid h-10 w-10 place-items-center rounded-full bg-black/50 text-xl text-white backdrop-blur-sm transition hover:bg-black/70"
         >
           {muted ? "🔇" : "🔊"}
         </button>
@@ -311,14 +404,19 @@ function ReelPlayer({ reels, index, setIndex, onClose }) {
             {index + 1} / {reels.length}
           </p>
 
-          <p className="mt-1 text-lg font-bold leading-snug">{p.name}</p>
+          <p className="mt-1 text-lg font-bold leading-snug">
+            {p.name}
+          </p>
 
           {p.variantLabel && (
-            <p className="mt-0.5 text-xs text-white/70">{p.variantLabel}</p>
+            <p className="mt-0.5 text-xs text-white/70">
+              {p.variantLabel}
+            </p>
           )}
 
           <p className="mt-2 text-xl font-bold text-amber-400">
             {taka(p.price)}
+
             {p.oldPrice > 0 && (
               <del className="ml-2 text-sm font-normal text-white/50">
                 {taka(p.oldPrice)}
@@ -351,56 +449,76 @@ export default function ReelsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Cart function – replace with your real cart logic
-  const onAddToCart = (product) => {
-    console.log("Add to cart:", product);
-  };
-const {addTocart}=useStore()
-  // Fetch Public Reels
+  const { addTocart } = useStore();
+
+  // ========================================
+  // FETCH PUBLIC REELS
+  // ========================================
+
   useEffect(() => {
     let cancelled = false;
 
     const loadReels = async () => {
       try {
         setLoading(true);
+        setError("");
+
         const data = await reelApi("/getPublicReels");
 
         if (!cancelled) {
           const validReels = Array.isArray(data)
-            ? data.filter((r) => r?.video && r?.product)
+            ? data.filter(
+                (r) => r?.video && r?.product
+              )
             : [];
+
           setReels(validReels);
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err.message || "Reels load failed");
+          setError(
+            err.message || "Reels load failed"
+          );
+
           console.error("Reels API error:", err);
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
     loadReels();
+
     return () => {
       cancelled = true;
     };
   }, []);
 
+  // ========================================
+  // LOADING
+  // ========================================
+
   if (loading) {
     return (
       <section className="bg-[#F8EDE3] py-10">
         <div className="mx-auto max-w-7xl px-4">
-          <div className="mb-6 flex items-center justify-between">
-            <h2 className="text-2xl font-bold text-amber-900 sm:text-3xl">
-              {title}
-            </h2>
-          </div>
-          <p className="text-sm text-gray-500">Loading clips...</p>
+          <h2 className="mb-6 text-2xl font-bold text-amber-900 sm:text-3xl">
+            {title}
+          </h2>
+
+          <p className="text-sm text-gray-500">
+            Loading clips...
+          </p>
         </div>
       </section>
     );
   }
+
+  // ========================================
+  // ERROR
+  // ========================================
 
   if (error) {
     return (
@@ -409,7 +527,10 @@ const {addTocart}=useStore()
           <h2 className="mb-3 text-2xl font-bold text-amber-900 sm:text-3xl">
             {title}
           </h2>
-          <p className="text-sm text-red-600">{error}</p>
+
+          <p className="text-sm text-red-600">
+            {error}
+          </p>
         </div>
       </section>
     );
@@ -425,6 +546,7 @@ const {addTocart}=useStore()
           <h2 className="text-2xl font-bold tracking-tight text-amber-900 sm:text-3xl">
             {title}
           </h2>
+
           <Link
             href="/reels"
             className="rounded-full border border-amber-200 bg-white px-4 py-1.5 text-sm font-medium text-amber-800 transition hover:bg-amber-50"
@@ -492,13 +614,12 @@ const {addTocart}=useStore()
                       className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
                     />
 
-                    {/* Play button */}
                     <span className="absolute inset-0 m-auto grid h-14 w-14 place-items-center rounded-full bg-black/45 text-xl text-white shadow-lg backdrop-blur-[2px] transition group-hover:bg-black/55">
                       ▶
                     </span>
                   </button>
 
-                  {/* Floating product image */}
+                  {/* Floating Product Image */}
                   <div className="relative z-10 -mt-9 flex justify-center">
                     <div className="h-[68px] w-[68px] overflow-hidden rounded-full border-[3px] border-white bg-white shadow-md">
                       <img
@@ -510,7 +631,7 @@ const {addTocart}=useStore()
                     </div>
                   </div>
 
-                  {/* Product info */}
+                  {/* Product Info */}
                   <div className="space-y-2.5 px-3.5 pb-4 pt-2.5">
                     <Link
                       href={productLink(p)}
@@ -530,6 +651,7 @@ const {addTocart}=useStore()
                         <p className="text-[15px] font-bold text-gray-900">
                           {taka(p.price)}
                         </p>
+
                         {p.oldPrice > 0 ? (
                           <del className="text-xs text-gray-400">
                             {taka(p.oldPrice)}
@@ -581,6 +703,7 @@ const {addTocart}=useStore()
           transition: all 0.3s ease;
           cursor: pointer;
         }
+
         .clip-bullet-active {
           width: 24px;
           background: #f59e0b;

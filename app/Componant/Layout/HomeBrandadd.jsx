@@ -733,29 +733,23 @@ export default function HomeBrandAdminPage() {
   // EDIT BANNER
   // ==========================================
 
-  const editBanner = (banner) => {
-    if (bannerPreview.startsWith("blob:")) {
-      URL.revokeObjectURL(bannerPreview);
-    }
+const editBanner = (banner) => {
+  if (bannerPreview.startsWith("blob:")) {
+    URL.revokeObjectURL(bannerPreview);
+  }
 
-    setEditingBanner(banner);
+  setEditingBanner(banner);
 
-    setBannerPreview(banner.image || "");
-    setBannerLink(banner.link || "");
-    setBannerAlt(banner.alt || "");
+  setBannerPreview(banner.image || "");
+  setBannerLink(banner.link || "");
+  setBannerAlt(banner.alt || "");
 
-    setBannerPlacement(
-      banner.placement || "top"
-    );
+  setBannerPlacement(
+    banner.placement || "top"
+  );
 
-    setBannerFile(null);
-
-    window.scrollTo({
-      top: document.body.scrollHeight,
-      behavior: "smooth",
-    });
-  };
-
+  setBannerFile(null);
+};
   // ==========================================
   // DELETE BANNER
   // ==========================================

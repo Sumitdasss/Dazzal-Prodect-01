@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-
+import useStore from "../../../Data/store"
 // ==========================================
 // API CONFIGURATION
 // ==========================================
@@ -125,7 +125,7 @@ function ProductCard({
   onCompare,
 }) {
   const product = item?.product;
-
+const {addTocart}=useStore()
   if (!product) return null;
 
   const productUrl = getProductUrl(product.slug);
@@ -244,7 +244,7 @@ function ProductCard({
           <button
             type="button"
             disabled={!product.inStock}
-            onClick={() => onAddToCart?.(product)}
+            onClick={() => addTocart?.(product)}
             className="flex-1 rounded-xl border border-amber-200 bg-white py-2 text-sm font-semibold text-amber-900 transition hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             🛒 Add to Cart

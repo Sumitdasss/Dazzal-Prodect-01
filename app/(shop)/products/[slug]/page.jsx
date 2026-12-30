@@ -365,6 +365,8 @@ export default function ProductDetailsPage() {
 
   const slug = params?.slug;
   const from = searchParams?.get("from") || "";
+  // ভিডিও (Clip to Cart) থেকে আসা ভ্যারিয়েন্ট: ?variant=<id>
+  const variantParam = searchParams?.get("variant") || "";
 
   const { addTocart } = useStore();
   const { addToCompare } = useCompareStore();
@@ -456,9 +458,13 @@ export default function ProductDetailsPage() {
         setQuantity(1);
         setActiveTab("specification");
 
-        const firstVariant = foundProduct?.variants?.length
-          ? foundProduct.variants[0]
-          : null;
+        // URL-এর ভ্যারিয়েন্ট থাকলে সেটাই, না পেলে প্রথমটা
+        const firstVariant =
+          foundProduct?.variants?.find(
+            (v) => String(v?._id) === variantParam
+          ) ||
+          foundProduct?.variants?.[0] ||
+          null;
 
         const productColors = Array.isArray(foundProduct?.colors)
           ? foundProduct.colors
@@ -515,7 +521,7 @@ export default function ProductDetailsPage() {
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+  }, [slug, variantParam]);
 
   // =====================================================
   // PRODUCT IMAGES - UNIQUE GALLERY

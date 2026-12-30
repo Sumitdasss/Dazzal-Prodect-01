@@ -14,6 +14,8 @@ import FlashSale  from "../Componant/Layout/Flashsell"
 import AdminFlashSalePage from "../Componant/Layout/addflshsell"
 import AdminTrendingPage from "../Componant/Layout/addTrending"
 import TrendingSection from "../Componant/Layout/Trendingpage"
+import AdminReelsPage from "../Componant/Layout/addReel"
+import ReelsPage from "../Componant/Layout/Reel"
 import "swiper/css";
 import "swiper/css/navigation";
 import "swiper/css/pagination";
@@ -133,8 +135,9 @@ const Page = () => {
       <CategoriesPage/>
       <FlashSale/>
       <BestProduct/>
-  
       <TrendingSection/>
+      <ReelsPage/>
+<AdminReelsPage/>
       <AdminTrendingPage/>
 <AdminFlashSalePage/>
       <CouponManagementPage/>

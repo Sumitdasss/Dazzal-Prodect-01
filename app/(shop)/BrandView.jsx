@@ -1,9 +1,23 @@
+
 /* eslint-disable react-hooks/set-state-in-effect */
+
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+
+import {
+  usePathname,
+  useRouter,
+} from "next/navigation";
+
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Autoplay, Pagination } from "swiper/modules";
 
@@ -21,6 +35,7 @@ const API_BASE = (
   process.env.NEXT_PUBLIC_API_URL ||
   "http://localhost:5000/api"
 ).replace(/\/+$/, "");
+
 const API_ORIGIN = API_BASE.replace(/\/api$/i, "");
 
 const CATEGORY_BASE = "/categories";
@@ -375,6 +390,7 @@ function brandCategoryLabel(brandName, categoryName) {
 }
 
 // একটি category + তার সব child/sub-child এর id সংগ্রহ করে
+
 function collectCategoryIds(node, set = new Set()) {
   if (!node || typeof node !== "object") return set;
 
@@ -718,6 +734,7 @@ async function requestProductPage(
   }
 
   url.searchParams.set("page", String(page));
+
   url.searchParams.set(
     "limit",
     String(API_PAGE_LIMIT)
@@ -784,6 +801,7 @@ async function fetchProducts(
   }
 
   // Duplicate product বাদ
+
   const unique = new Map();
 
   list.forEach((product) => {
@@ -1060,26 +1078,38 @@ const BADGE_STYLES =
 function ProductCard({ product }) {
   const pathname = usePathname();
   const router = useRouter();
-  const addTocart = useStore((state) => state.addTocart);
+
+  const addTocart = useStore(
+    (state) => state.addTocart
+  );
 
   const stock = totalStock(product);
   const sell = sellPrice(product);
   const percent = discountPercent(product);
-  const hasDiscount = sell < (Number(product.price) || 0);
+
+  const hasDiscount =
+    sell < (Number(product.price) || 0);
+
   const image = getProductImage(product);
 
   const slug = product.slug || product._id;
-  const baseHref = `/products/${encodeURIComponent(slug)}`;
+
+  const baseHref =
+    `/products/${encodeURIComponent(slug)}`;
 
   // বর্তমান Category অথবা Brand পেজের pathname সংরক্ষণ
-  const validFromPath = /^\/(brands|categories)(\/[A-Za-z0-9_-]+)*\/?$/.test(
-    pathname
-  )
-    ? pathname
-    : "";
+
+  const validFromPath =
+    /^\/(brands|categories)(\/[A-Za-z0-9_-]+)*\/?$/.test(
+      pathname
+    )
+      ? pathname
+      : "";
 
   const productHref = validFromPath
-    ? `${baseHref}?from=${encodeURIComponent(validFromPath)}`
+    ? `${baseHref}?from=${encodeURIComponent(
+        validFromPath
+      )}`
     : baseHref;
 
   const badge = product.isNew
@@ -1092,45 +1122,87 @@ function ProductCard({ product }) {
           ? "Brand"
           : "";
 
-  // Cart-এ যোগ হলে true, না হলে false
+  // ========================================
+  // ADD TO CART
+  // ========================================
+
   const addProductToCart = () => {
     const variants = asArray(product.variants);
 
-    // একাধিক variant থাকলে user-কে product page-এ বেছে নিতে হবে
+    // একাধিক variant থাকলে product page-এ পাঠাবে
+
     if (variants.length > 1) {
-      showReviewToast("Please select a variant first.", 4000, "info");
+      showReviewToast(
+        "Please select a variant first.",
+        4000,
+        "info"
+      );
+
       router.push(productHref);
       return false;
     }
 
     const variant = variants[0] || null;
-    const price = Number(variant?.price ?? sell);
+
+    const price = Number(
+      variant?.price ?? sell
+    );
 
     if (stock <= 0) {
-      showReviewToast("This product is out of stock.", 4000, "error");
+      showReviewToast(
+        "This product is out of stock.",
+        4000,
+        "error"
+      );
+
       return false;
     }
 
     if (!(price > 0)) {
-      showReviewToast("Price is not available yet.", 4000, "warning");
+      showReviewToast(
+        "Price is not available yet.",
+        4000,
+        "warning"
+      );
+
+      return false;
+    }
+
+    if (typeof addTocart !== "function") {
+      showReviewToast(
+        "Cart is not available.",
+        4000,
+        "error"
+      );
+
       return false;
     }
 
     addTocart({
       ...product,
       quantity: 1,
-      selectedColor: normalizeText(variant?.color ?? product.colors?.[0]),
+
+      selectedColor: normalizeText(
+        variant?.color ?? product.colors?.[0]
+      ),
+
       selectedRam: variant?.ram || "",
+
       selectedStorage:
-        variant?.storage || normalizeText(product.sizes?.[0]),
+        variant?.storage ||
+        normalizeText(product.sizes?.[0]),
+
       selectedVariantName: (
         variant?.variantName ||
         variant?.region ||
         ""
       ).trim(),
+
       selectedVariant: variant,
+
       price,
       discountPrice: price,
+
       sku: variant?.sku || product.sku || "",
     });
 
@@ -1139,7 +1211,11 @@ function ProductCard({ product }) {
 
   const handleAddToCart = () => {
     if (addProductToCart()) {
-      showReviewToast("Product successfully added to cart!", 4000, "success");
+      showReviewToast(
+        "Product successfully added to cart!",
+        4000,
+        "success"
+      );
     }
   };
 
@@ -1151,6 +1227,9 @@ function ProductCard({ product }) {
 
   return (
     <div className="relative flex h-full flex-col rounded-xl bg-white p-2 shadow-sm sm:rounded-2xl sm:p-3">
+
+      {/* PRODUCT BADGES */}
+
       <div className="mb-1.5 flex items-start justify-between sm:mb-2">
         {percent > 0 ? (
           <span className="rounded-full bg-[#f87171] px-1.5 py-0.5 text-[8px] font-bold text-white sm:px-2 sm:text-[9px]">
@@ -1160,8 +1239,15 @@ function ProductCard({ product }) {
           <span />
         )}
 
-        {badge && <span className={BADGE_STYLES}>{badge}</span>}
+        {badge && (
+          <span className={BADGE_STYLES}>
+            {badge === "Hot Product" ? "🔥 " : ""}
+            {badge}
+          </span>
+        )}
       </div>
+
+      {/* PRODUCT IMAGE */}
 
       <Link
         href={productHref}
@@ -1174,6 +1260,8 @@ function ProductCard({ product }) {
           loading="lazy"
         />
       </Link>
+
+      {/* WISHLIST */}
 
       <div className="mt-1.5 flex items-center justify-between sm:mt-2">
         {stock > 0 && stock <= 5 ? (
@@ -1188,7 +1276,11 @@ function ProductCard({ product }) {
           type="button"
           aria-label="Wishlist"
           onClick={() =>
-            showReviewToast("Wishlist feature coming soon", 4000, "info")
+            showReviewToast(
+              "Wishlist feature coming soon",
+              4000,
+              "info"
+            )
           }
           className="flex h-6 w-6 items-center justify-center rounded-full bg-gray-100 text-gray-500 hover:text-red-500 sm:h-7 sm:w-7"
         >
@@ -1196,15 +1288,25 @@ function ProductCard({ product }) {
         </button>
       </div>
 
+      {/* PRODUCT NAME */}
+
       <Link
         href={productHref}
         className="mt-1.5 line-clamp-2 text-[11px] font-medium leading-snug text-gray-800 sm:mt-2 sm:text-[13px]"
       >
         {product.name}{" "}
-        <span className={stock > 0 ? "text-green-600" : "text-red-500"}>
+        <span
+          className={
+            stock > 0
+              ? "text-green-600"
+              : "text-red-500"
+          }
+        >
           {stock > 0 ? "In Stock" : "Out of Stock"}
         </span>
       </Link>
+
+      {/* PRICE */}
 
       <div className="mt-1.5 flex items-baseline gap-1.5 sm:mt-2 sm:gap-2">
         <span className="text-[13px] font-bold text-gray-900 sm:text-[15px]">
@@ -1217,6 +1319,8 @@ function ProductCard({ product }) {
           </span>
         )}
       </div>
+
+      {/* ACTION BUTTONS */}
 
       <div className="mt-auto grid grid-cols-2 gap-1.5 pt-2 sm:gap-2 sm:pt-3">
         <button
@@ -1245,9 +1349,13 @@ function PlaceholderCard() {
   return (
     <div className="flex h-full min-h-[330px] flex-col rounded-2xl bg-white p-3 shadow-sm">
       <div className="h-4 w-10 rounded-full bg-gray-100" />
+
       <div className="my-3 flex-1 animate-pulse rounded-xl bg-gray-100" />
+
       <div className="h-3 w-3/4 rounded bg-gray-100" />
+
       <div className="mt-2 h-4 w-1/3 rounded bg-gray-100" />
+
       <div className="mt-4 h-9 rounded-lg bg-gray-100" />
     </div>
   );
@@ -1263,6 +1371,10 @@ function ProductSlider({
   dark = false,
 }) {
   const ref = useRef(null);
+
+  const addTocart = useStore(
+    (state) => state.addTocart
+  );
 
   if (!products.length) return null;
 
@@ -1328,7 +1440,9 @@ function ProductSlider({
             key={product._id}
             className="w-[220px] shrink-0 snap-start sm:w-[calc(50%-8px)] xl:w-[calc(25%-12px)]"
           >
-            <ProductCard product={product} />
+            <ProductCard
+              product={product}
+            />
           </div>
         ))}
       </div>
@@ -1388,7 +1502,12 @@ export default function CategoryView({
         setTreeError(
           error.message || "Category load failed"
         );
-        showReviewToast("Category load failed", 5000, "error");
+
+        showReviewToast(
+          "Category load failed",
+          5000,
+          "error"
+        );
       } finally {
         if (!controller.signal.aborted) {
           setTreeLoading(false);
@@ -1478,13 +1597,12 @@ export default function CategoryView({
 
   useEffect(() => {
     // Category page অথবা brand page ছাড়া request হবে না
+
     if (!brandSlug && !node?.slug) {
       setProducts([]);
       setProductsLoading(false);
       return;
     }
-
-    if (!brandSlug && !node?.slug) return;
 
     const controller = new AbortController();
 
@@ -1524,7 +1642,12 @@ export default function CategoryView({
         setProductError(
           error.message || "Product load failed"
         );
-        showReviewToast("Product load failed", 5000, "error");
+
+        showReviewToast(
+          "Product load failed",
+          5000,
+          "error"
+        );
       } finally {
         if (!controller.signal.aborted) {
           setProductsLoading(false);
@@ -1577,7 +1700,7 @@ export default function CategoryView({
   );
 
   // =====================================================
-  // ROUTE CATEGORY (e.g. /brands/phone/apple -> phone)
+  // ROUTE CATEGORY
   // =====================================================
 
   const routeCategoryId =
@@ -1593,9 +1716,8 @@ export default function CategoryView({
     [routeCategoryId, node]
   );
 
-  // Product কোন pill-এর অধীনে পড়বে:
-  // route category (phone) এর ভিতরে হলে -> route category,
-  // নাহলে -> product এর leaf category
+  // Product কোন pill-এর অধীনে পড়বে
+
   const pillIdOf = useCallback(
     (product) => {
       if (
@@ -1614,13 +1736,19 @@ export default function CategoryView({
         categoryIndex
       );
 
-      return leaf?._id ? String(leaf._id) : "";
+      return leaf?._id
+        ? String(leaf._id)
+        : "";
     },
-    [routeCategoryId, routeSubtreeIds, categoryIndex]
+    [
+      routeCategoryId,
+      routeSubtreeIds,
+      categoryIndex,
+    ]
   );
 
   // =====================================================
-  // BRAND CATEGORY LIST (pills)
+  // BRAND CATEGORY LIST
   // =====================================================
 
   const brandCategories = useMemo(() => {
@@ -1628,7 +1756,6 @@ export default function CategoryView({
 
     const map = new Map();
 
-    // Route category সবসময় প্রথমে থাকবে
     if (routeCategoryId) {
       map.set(routeCategoryId, {
         id: routeCategoryId,
@@ -1666,6 +1793,7 @@ export default function CategoryView({
       .sort((a, b) => {
         if (a.id === routeCategoryId) return -1;
         if (b.id === routeCategoryId) return 1;
+
         return a.name.localeCompare(b.name);
       });
   }, [
@@ -1677,7 +1805,8 @@ export default function CategoryView({
     categoryIndex,
   ]);
 
-  // User কিছু select না করলে default = route category (phone)
+  // User কিছু select না করলে default = route category
+
   const activeCategory =
     filters.category || routeCategoryId;
 
@@ -1694,7 +1823,12 @@ export default function CategoryView({
       (product) =>
         pillIdOf(product) === activeCategory
     );
-  }, [allBase, brandSlug, activeCategory, pillIdOf]);
+  }, [
+    allBase,
+    brandSlug,
+    activeCategory,
+    pillIdOf,
+  ]);
 
   // =====================================================
   // FILTER OPTIONS
@@ -1711,7 +1845,8 @@ export default function CategoryView({
       ),
     ].sort((a, b) => a.localeCompare(b));
 
-    // Colors
+    // COLORS
+
     const colorMap = new Map();
 
     base.forEach((product) => {
@@ -1755,7 +1890,8 @@ export default function CategoryView({
         swatch: code || null,
       }));
 
-    // RAM & Storage
+    // RAM & STORAGE
+
     const memory = [
       ...new Set(
         base.flatMap(memoryLabels)
@@ -1768,7 +1904,8 @@ export default function CategoryView({
       )
     );
 
-    // Sizes
+    // SIZES
+
     const sizes = [
       ...new Set(
         base.flatMap((product) =>
@@ -1777,7 +1914,8 @@ export default function CategoryView({
       ),
     ].sort();
 
-    // Price
+    // PRICE
+
     const prices = base
       .map(sellPrice)
       .filter(
@@ -1793,7 +1931,8 @@ export default function CategoryView({
       ? Math.ceil(Math.max(...prices))
       : 0;
 
-    // Dynamic specifications
+    // DYNAMIC SPECIFICATIONS
+
     const specificationMap = new Map();
 
     base.forEach((product) => {
@@ -1867,7 +2006,8 @@ export default function CategoryView({
     const [priceMin, priceMax] = priceRange;
 
     const list = base.filter((product) => {
-      // Brand
+      // BRAND
+
       if (
         brandSlug &&
         getBrandSlug(product.brand) !==
@@ -1878,7 +2018,8 @@ export default function CategoryView({
 
       const sell = sellPrice(product);
 
-      // Price
+      // PRICE
+
       if (
         options.maxPrice > 0 &&
         (
@@ -1889,7 +2030,8 @@ export default function CategoryView({
         return false;
       }
 
-      // Stock
+      // STOCK
+
       if (filters.stock.length) {
         const inStock = totalStock(product) > 0;
 
@@ -1906,7 +2048,8 @@ export default function CategoryView({
         if (!matched) return false;
       }
 
-      // Color
+      // COLOR
+
       if (
         filters.colors.length &&
         !colorNames(product).some(
@@ -1917,7 +2060,8 @@ export default function CategoryView({
         return false;
       }
 
-      // RAM & Storage
+      // RAM & STORAGE
+
       if (
         filters.memory.length &&
         !memoryLabels(product).some(
@@ -1928,7 +2072,8 @@ export default function CategoryView({
         return false;
       }
 
-      // Size
+      // SIZE
+
       if (
         filters.sizes.length &&
         !valuesToArray(product.sizes).some(
@@ -1939,7 +2084,8 @@ export default function CategoryView({
         return false;
       }
 
-      // Rating
+      // RATING
+
       if (
         filters.rating &&
         (Number(product.rating) || 0) <
@@ -1948,7 +2094,8 @@ export default function CategoryView({
         return false;
       }
 
-      // Product type
+      // PRODUCT TYPE
+
       if (filters.tags.length) {
         const matched = filters.tags.some(
           (tag) =>
@@ -1966,7 +2113,8 @@ export default function CategoryView({
         if (!matched) return false;
       }
 
-      // Dynamic specification filters
+      // DYNAMIC SPECIFICATION FILTERS
+
       const productSpecs =
         getProductSpecifications(product);
 
@@ -2246,6 +2394,7 @@ export default function CategoryView({
   }
 
   // Global brand route-এ node আবশ্যক নয়
+
   if (!node && !globalBrandPage) {
     return (
       <main className="mx-auto max-w-[1300px] px-5 py-20 text-center">
@@ -2306,19 +2455,14 @@ export default function CategoryView({
               setFilter("price", [
                 Math.max(
                   options.minPrice,
-                  Math.min(
-                    number,
-                    priceRange[1]
-                  )
+                  Math.min(number, priceRange[1])
                 ),
                 priceRange[1],
               ])
             }
           />
 
-          <span className="text-gray-400">
-            -
-          </span>
+          <span className="text-gray-400">-</span>
 
           <PriceInput
             label="Maximum"
@@ -2329,10 +2473,7 @@ export default function CategoryView({
                 priceRange[0],
                 Math.min(
                   options.maxPrice,
-                  Math.max(
-                    number,
-                    priceRange[0]
-                  )
+                  Math.max(number, priceRange[0])
                 ),
               ])
             }
@@ -2398,9 +2539,7 @@ export default function CategoryView({
               <input
                 type="radio"
                 name="rating"
-                checked={
-                  filters.rating === rating
-                }
+                checked={filters.rating === rating}
                 onChange={() =>
                   setFilter("rating", rating)
                 }
@@ -2413,7 +2552,7 @@ export default function CategoryView({
                 {"★".repeat(5 - rating)}
               </span>
 
-              &amp; up
+              & up
             </label>
           ))}
 
@@ -2465,9 +2604,7 @@ export default function CategoryView({
           <CheckList
             items={spec.values}
             selected={
-              filters.specifications[
-                spec.name
-              ] || []
+              filters.specifications[spec.name] || []
             }
             onToggle={(value) =>
               toggleSpecification(
@@ -2569,65 +2706,108 @@ export default function CategoryView({
 
       <div className="mx-auto max-w-[1440px] px-4 py-5 md:px-5">
 
-        {/* BREADCRUMB */}
+        {/* =====================================================
+            BREADCRUMB
+            BRAND: Home / Brands / Apple
+            CATEGORY: Home / Categories / Electronics / Mobile
+        ===================================================== */}
 
-        <nav className="mb-4 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+        <nav
+          aria-label="Breadcrumb"
+          className="mb-4 flex flex-wrap items-center gap-2 text-xs text-gray-500"
+        >
+          {/* HOME */}
+
           <Link
             href="/"
-            className="hover:text-black"
+            className="transition hover:text-[#6b3b0a]"
           >
             Home
           </Link>
 
-          <span>›</span>
+          <span>/</span>
 
-          <Link
-            href={CATEGORY_BASE}
-            className="hover:text-black"
-          >
-            Categories
-          </Link>
+          {/* ======================================
+              BRAND PAGE BREADCRUMB
+              /brands/apple
+              /brands/phone/apple
+              Both show Home / Brands / Apple
+          ====================================== */}
 
-          {path.map((item, index) => (
-            <span
-              key={item._id || item.slug}
-              className="flex items-center gap-2"
-            >
-              <span>›</span>
+          {brandSlug ? (
+            <>
+              <Link
+                href={BRAND_BASE}
+                className="transition hover:text-[#6b3b0a]"
+              >
+                Brands
+              </Link>
 
-              {index === path.length - 1 &&
-              !brandSlug ? (
-                <span className="font-medium text-black">
-                  {item.name}
-                </span>
-              ) : (
-                <Link
-                  href={`${CATEGORY_BASE}/${item.slug}`}
-                  className="hover:text-black"
-                >
-                  {item.name}
-                </Link>
-              )}
-            </span>
-          ))}
+              <span>/</span>
 
-          {brandSlug && (
-            <span className="flex items-center gap-2">
-              <span>›</span>
-
-              <span className="font-medium text-black">
-                {brandName}
+              <span
+                aria-current="page"
+                className="font-semibold text-[#6b3b0a]"
+              >
+                {brandName || prettify(brandSlug)}
               </span>
-            </span>
+            </>
+          ) : (
+
+            /* ======================================
+               CATEGORY PAGE BREADCRUMB
+               /categories/mobile
+               /categories/electronics/mobile
+            ====================================== */
+
+            <>
+              <Link
+                href={CATEGORY_BASE}
+                className="transition hover:text-[#6b3b0a]"
+              >
+                Categories
+              </Link>
+
+              {path.map((item, index) => {
+                const isLast =
+                  index === path.length - 1;
+
+                return (
+                  <span
+                    key={item._id || item.slug}
+                    className="flex items-center gap-2"
+                  >
+                    <span>/</span>
+
+                    {isLast ? (
+                      <span
+                        aria-current="page"
+                        className="font-semibold text-[#6b3b0a]"
+                      >
+                        {item.name}
+                      </span>
+                    ) : (
+                      <Link
+                        href={`${CATEGORY_BASE}/${item.slug}`}
+                        className="transition hover:text-[#6b3b0a]"
+                      >
+                        {item.name}
+                      </Link>
+                    )}
+                  </span>
+                );
+              })}
+            </>
           )}
         </nav>
 
-        {/* BRAND CATEGORY PILLS */}
+        {/* =====================================================
+            BRAND CATEGORY PILLS
+        ===================================================== */}
 
         {brandSlug && (
           <div className="mb-5 flex flex-wrap gap-2">
             {[
-              // Route category থাকলে "All" pill নেই; শুধু global brand page-এ থাকবে
               ...(routeCategoryId
                 ? []
                 : [
@@ -2684,7 +2864,9 @@ export default function CategoryView({
           </div>
         )}
 
-        {/* CATEGORY BRAND PILLS */}
+        {/* =====================================================
+            CATEGORY BRAND PILLS
+        ===================================================== */}
 
         {!brandSlug && !globalBrandPage && (
           <div className="mb-5 flex flex-wrap gap-2">
@@ -2731,7 +2913,9 @@ export default function CategoryView({
           </div>
         )}
 
-        {/* MOBILE FILTER BUTTON */}
+        {/* =====================================================
+            MOBILE FILTER BUTTON
+        ===================================================== */}
 
         <button
           type="button"
@@ -2760,6 +2944,7 @@ export default function CategoryView({
           {/* MAIN CONTENT */}
 
           <div className="min-w-0">
+
             <h1 className="sr-only">
               {listTitle}
             </h1>
@@ -2786,7 +2971,7 @@ export default function CategoryView({
               </div>
             )}
 
-            {/* BANNER */}
+            {/* CATEGORY / BRAND BANNER */}
 
             {banners.length > 0 && (
               <section className="dz-banner mb-6 w-full overflow-hidden rounded-2xl">
@@ -2935,13 +3120,9 @@ export default function CategoryView({
 
               {productsLoading && (
                 <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
-                  {[1, 2, 3, 4].map(
-                    (item) => (
-                      <PlaceholderCard
-                        key={item}
-                      />
-                    )
-                  )}
+                  {[1, 2, 3, 4].map((item) => (
+                    <PlaceholderCard key={item} />
+                  ))}
                 </div>
               )}
 

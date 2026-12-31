@@ -6,7 +6,7 @@ import { Navigation, Pagination, Autoplay } from "swiper/modules";
 import Infinity from "../Componant/Layout/InfoBar";
 import CategoriesPage from "../Componant/Layout/Catagori"
 import CouponManagementPage from "../admin/coupons/page.jsx"
-import BestProduct from "../Componant/Layout/BestProduct"
+
 import AddProductPage from "../Componant/Layout/addproduct"
 import CategoryManagement from "../Componant/Layout/Animation"
 
@@ -18,6 +18,10 @@ import AdminReelsPage from "../Componant/Layout/addReel"
 import ReelsPage from "../Componant/Layout/Reel"
 import HomeBrandAdminPage from "../Componant/Layout/HomeBrandadd"
 import HomepageBrandSection from "../Componant/Layout/HomepageBrandSection"
+import AdminNewArrivalsPage from "../Componant/Layout/addNewarrivals"
+import NewArrivalsSection from "../Componant/Layout/NewArrivalsSection"
+import MostPopularAdminPage from "../Componant/Layout/addMostpopulerproduct"
+import MostPopular from "../Componant/Layout/MostPopular"
 import "swiper/css";
 import "swiper/css/navigation";
 import "swiper/css/pagination";
@@ -136,10 +140,14 @@ const Page = () => {
       <Infinity />
       <CategoriesPage/>
       <FlashSale/>
-      <BestProduct/>
+   
       <TrendingSection/>
       <ReelsPage/>
       <HomepageBrandSection/>
+      <NewArrivalsSection/>
+<MostPopular/>
+<MostPopularAdminPage/>
+<AdminNewArrivalsPage/>
       <HomeBrandAdminPage/>
 <AdminReelsPage/>
       <AdminTrendingPage/>

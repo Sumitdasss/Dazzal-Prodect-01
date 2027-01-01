@@ -22,6 +22,10 @@ import AdminNewArrivalsPage from "../Componant/Layout/addNewarrivals"
 import NewArrivalsSection from "../Componant/Layout/NewArrivalsSection"
 import MostPopularAdminPage from "../Componant/Layout/addMostpopulerproduct"
 import MostPopular from "../Componant/Layout/MostPopular"
+import HotDealAdminPage from "../Componant/Layout/addHotpage"
+import HotDealProductCard from "../Componant/Layout/HotDealOfTheDay"
+import FeatureProductsAdminPage from "../Componant/Layout/addFeatureproducts"
+import FeatureProductCard from "../Componant/Layout/FeatureProductsSection"
 import "swiper/css";
 import "swiper/css/navigation";
 import "swiper/css/pagination";
@@ -145,9 +149,13 @@ const Page = () => {
       <ReelsPage/>
       <HomepageBrandSection/>
       <NewArrivalsSection/>
-<MostPopular/>
-<MostPopularAdminPage/>
-<AdminNewArrivalsPage/>
+      <MostPopular/>
+      <HotDealProductCard/>
+<FeatureProductCard/>
+      <FeatureProductsAdminPage/>
+      <HotDealAdminPage/>
+      <MostPopularAdminPage/>
+      <AdminNewArrivalsPage/>
       <HomeBrandAdminPage/>
 <AdminReelsPage/>
       <AdminTrendingPage/>

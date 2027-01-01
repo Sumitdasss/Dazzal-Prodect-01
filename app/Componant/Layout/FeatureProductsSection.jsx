@@ -457,7 +457,7 @@ function FeatureProductCard({
         href={productUrl}
         className="relative block overflow-hidden bg-white"
       >
-        <div className="relative flex aspect-square items-center justify-center overflow-hidden p-3 sm:p-4">
+        <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden p-0 sm:p-4">
 
           {image ? (
             <img
@@ -856,7 +856,7 @@ export default function FeatureProductsSection({
           className="w-full transition-colors duration-300"
           style={productBackgroundStyle}
         >
-          <div className="mx-auto w-full max-w-[1440px] px-3 py-6 sm:px-5 sm:py-8 md:px-6 lg:px-8">
+          <div className="mx-auto w-full max-w-360 px-3 py-6 sm:px-5 sm:py-8 md:px-6 lg:px-0">
 
             {/* HEADER */}
 

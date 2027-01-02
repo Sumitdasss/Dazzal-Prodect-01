@@ -1067,6 +1067,14 @@ const Heading = () => {
               <LuUserRound size={17} />
              Add My Address
             </Link>
+            <Link
+              href="/account/become-merchant"
+              onClick={() => setAccountOpen(false)}
+              className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-gray-50"
+            >
+              <LuUserRound size={17} />
+             Become a Merchant
+            </Link>
 
             <button
               type="button"

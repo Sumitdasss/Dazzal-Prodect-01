@@ -1,8 +1,8 @@
-
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Pagination } from "swiper/modules";
@@ -164,234 +164,223 @@ const getReadableTextColor = (hexColor) => {
 };
 
 // ==========================================
-// PRODUCT CARD
+// PRODUCT CARD  (Flash Sale design)
 // ==========================================
 
+const actionButton =
+  "relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border bg-white shadow-[0_2px_8px_rgba(0,0,0,0.10)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md xl:h-9 xl:w-9";
+
 function HotDealProductCard({ item }) {
+  const router = useRouter();
+  const addToCart = useStore((state) => state.addToCart);
   const product = item?.product;
 
-  const addTocart = useStore(
-    (state) => state.addTocart
-  );
-
+  const [added, setAdded] = useState(false);
   const [liked, setLiked] = useState(false);
   const [compared, setCompared] = useState(false);
 
+  useEffect(() => {
+    if (!added) return;
+
+    const timer = setTimeout(() => setAdded(false), 1500);
+
+    return () => clearTimeout(timer);
+  }, [added]);
+
   if (!product) return null;
 
-  const image = getProductImage(product);
-  const price = getPrice(product);
-  const oldPrice = Number(product?.price || 0);
-
-  const discountPercent =
-    getDiscountPercent(product);
-
-  const stock = getStock(product);
-
-  const inStock =
-    product.isActive !== false &&
-    stock > 0;
-
+  const image = getProductImage(product) || "/placeholder.png";
+  const productUrl = product.slug
+    ? `/products/${encodeURIComponent(product.slug)}`
+    : `/products/${product._id}`;
+  const currentPrice = getPrice(product);
+  const oldPrice = Number(product.price || 0);
+  const discount = getDiscountPercent(product);
+  const inStock = product.isActive !== false && getStock(product) > 0;
   const badge = getBadge(item.badge);
   const BadgeIcon = badge?.icon;
+  const warranty = product.warranty || product.warrantyPeriod || "";
+  const hasVariants =
+    Array.isArray(product.variants) && product.variants.length > 0;
 
-  const productHref = product.slug
-    ? `/products/${encodeURIComponent(product.slug)}`
-    : product._id
-      ? `/products/${product._id}`
-      : "#";
+  const handleCart = () => {
+    if (!inStock) return;
 
-  // ========================================
-  // ADD TO CART
-  // ========================================
-
-  const handleAddToCart = () => {
-    if (
-      !inStock ||
-      typeof addTocart !== "function"
-    ) {
+    if (hasVariants) {
+      router.push(productUrl);
       return;
     }
 
-    addTocart(product);
+    addToCart({ ...product, image });
+    setAdded(true);
+  };
+
+  const handleWishlist = () => setLiked((prev) => !prev);
+  const handleCompare = () => setCompared((prev) => !prev);
+
+  const handleImageError = (event) => {
+    event.currentTarget.onerror = null;
+    event.currentTarget.src = "/placeholder.png";
   };
 
   return (
-    <article className="group flex h-full min-w-0 flex-col overflow-hidden rounded-[18px] border border-white/80 bg-white shadow-[0_3px_12px_rgba(0,0,0,0.10)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_12px_28px_rgba(0,0,0,0.18)]">
+    <article className="group flex h-full min-h-[360px] flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl xl:min-h-[410px]">
 
-      {/* IMAGE AREA */}
+      {/* PRODUCT IMAGE SECTION */}
 
       <div className="relative bg-white">
-        <Link
-          href={productHref}
-          className="block"
-        >
-          <div className="relative flex aspect-[1.08/1] items-center justify-center overflow-hidden bg-white px-3 pb-3 pt-9 sm:pt-10">
-            {image ? (
-              <img
-                src={image}
-                alt={product.name || "Product"}
-                loading="lazy"
-                className="h-full w-full object-contain transition-transform duration-500 group-hover:scale-105"
-              />
-            ) : (
-              <div className="text-xs text-gray-400">
-                No Product Image
-              </div>
+
+        <Link href={productUrl} className="relative block">
+
+          {/* TOP BADGES */}
+
+          <div className="absolute left-2 right-2 top-2 z-10 flex items-start justify-between gap-1 xl:left-3 xl:right-3 xl:top-3">
+
+            <div className="flex flex-col items-start gap-1">
+              {discount > 0 && (
+                <span className="whitespace-nowrap rounded-full bg-[#ff6b70] px-2 py-1 text-[10px] font-bold text-white shadow-md xl:px-3">
+                  {discount}% OFF
+                </span>
+              )}
+
+              {warranty && (
+                <span className="rounded-full bg-[#8b673f] px-2 py-1 text-[10px] font-bold text-white shadow-md xl:px-3">
+                  {warranty}
+                </span>
+              )}
+            </div>
+
+            {badge && (
+              <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#4a2c0f] px-2 py-1 text-[10px] font-bold text-white shadow-md xl:px-3 xl:py-1.5 xl:text-xs">
+                {BadgeIcon && (
+                  <BadgeIcon size={11} className="text-amber-300" />
+                )}
+                {badge.label}
+              </span>
             )}
+
           </div>
+
+          {/* PRODUCT IMAGE */}
+
+          <div className="flex h-[190px] items-center justify-center overflow-hidden px-3 pt-9 xl:h-[250px] xl:px-4 xl:h-[260px]">
+            <img
+              src={image}
+              alt={product.name || "Product"}
+              loading="lazy"
+              onError={handleImageError}
+              className="h-full w-full object-contain p-2 transition-transform duration-500 group-hover:scale-105"
+            />
+          </div>
+
         </Link>
 
-        {/* DISCOUNT */}
-
-        {discountPercent > 0 && (
-          <span className="absolute left-2.5 top-2.5 z-10 rounded-full bg-[#f47783] px-2.5 py-1 text-[9px] font-extrabold text-white shadow-sm sm:text-[10px]">
-            {discountPercent}%
-          </span>
-        )}
-
-        {/* BADGE */}
-
-        {badge && (
-          <span className="absolute right-2.5 top-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-[#422a10] px-2.5 py-1 text-[9px] font-bold text-white shadow-sm sm:text-[10px]">
-            {BadgeIcon && (
-              <BadgeIcon
-                size={11}
-                className="text-amber-300"
-              />
-            )}
-            {badge.label}
-          </span>
-        )}
-
-        {/* WARRANTY */}
-
-        {(product.warranty || product.warrantyPeriod) && (
-          <span className="absolute bottom-3 left-2.5 rounded bg-[#8b673f] px-1.5 py-0.5 text-[8px] font-semibold text-white">
-            {product.warranty || product.warrantyPeriod}
-          </span>
-        )}
-
-        {/* WISHLIST + COMPARE */}
-
-        <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5">
-
-          <button
-            type="button"
-            aria-label={
-              liked
-                ? "Remove from wishlist"
-                : "Add to wishlist"
-            }
-            aria-pressed={liked}
-            onClick={() =>
-              setLiked((previous) => !previous)
-            }
-            className={`flex h-8 w-8 items-center justify-center rounded-full border shadow-sm transition ${
-              liked
-                ? "border-red-200 bg-red-50 text-red-500"
-                : "border-gray-100 bg-white text-gray-500 hover:text-red-500"
-            }`}
-          >
-            <Heart
-              size={15}
-              fill={liked ? "currentColor" : "none"}
-            />
-          </button>
-
-          <button
-            type="button"
-            aria-label={
-              compared
-                ? "Remove comparison selection"
-                : "Compare product"
-            }
-            aria-pressed={compared}
-            onClick={() =>
-              setCompared((previous) => !previous)
-            }
-            className={`flex h-8 w-8 items-center justify-center rounded-full border shadow-sm transition ${
-              compared
-                ? "border-amber-200 bg-amber-50 text-amber-700"
-                : "border-gray-100 bg-white text-gray-500 hover:text-amber-700"
-            }`}
-          >
-            {compared ? (
-              <Check size={15} />
-            ) : (
-              <GitCompareArrows size={15} />
-            )}
-          </button>
-        </div>
       </div>
 
-      {/* PRODUCT DETAILS */}
+      {/* PRODUCT INFORMATION */}
 
-      <div className="flex flex-1 flex-col bg-[#f7f7f7] p-3">
+      <div className="relative z-10 flex flex-1 flex-col gap-3 rounded-tl-[26px] bg-[#f7f7f7] px-2.5 pb-4 pt-4 xl:px-4 xl:pb-5">
+
+        {/* FLOATING WISHLIST & COMPARE */}
+
+        <div className="absolute -top-[39px] right-0 z-20 flex h-10 items-center gap-1.5 rounded-tr-[22px] bg-[#f7f7f7] pl-1 pr-2 xl:-top-[43px] xl:h-11 xl:gap-2 xl:rounded-tr-[26px] xl:pl-2 xl:pr-3">
+
+          {/* LEFT CURVE */}
+
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 44 44"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute bottom-0 right-[calc(100%-1px)] h-10 w-8 fill-[#f7f7f7] xl:h-11 xl:w-11"
+          >
+            <path d="M0 44 C28 44 18 0 44 0 V44 Z" />
+          </svg>
+
+          <button
+            type="button"
+            onClick={handleWishlist}
+            aria-label="Toggle wishlist"
+            aria-pressed={liked}
+            className={`${actionButton} ${
+              liked
+                ? "border-red-200 text-red-500"
+                : "border-gray-200 text-gray-500 hover:border-red-200 hover:text-red-500"
+            }`}
+          >
+            <Heart size={16} strokeWidth={1.7} fill={liked ? "currentColor" : "none"} />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCompare}
+            aria-label="Toggle compare"
+            aria-pressed={compared}
+            className={`${actionButton} ${
+              compared
+                ? "border-[#6b3f0f] text-[#6b3f0f]"
+                : "border-gray-200 text-gray-500 hover:border-[#6b3f0f] hover:text-[#6b3f0f]"
+            }`}
+          >
+            <GitCompareArrows size={15} strokeWidth={1.7} />
+          </button>
+
+        </div>
 
         {/* NAME + STOCK */}
 
-        <Link
-          href={productHref}
-          className="block min-h-[43px]"
-        >
-          <h3 className="line-clamp-2 text-[11px] font-medium leading-[1.65] text-[#333333] transition-colors hover:text-[#6b3b0a] sm:text-[13px]">
-            {product.name || "Unnamed Product"}
-
-            {inStock && (
-              <span className="ml-1 font-semibold text-green-700">
-                In Stock
-              </span>
-            )}
-          </h3>
+        <Link href={productUrl}>
+          <p className="line-clamp-2 min-h-[40px] text-[13px] font-medium leading-5 text-gray-700 transition hover:text-[#6b3f0f] xl:text-sm">
+            {product.name}{" "}
+            <span
+              className={`font-bold ${
+                inStock ? "text-green-600" : "text-red-500"
+              }`}
+            >
+              {inStock ? "In Stock" : "Out of Stock"}
+            </span>
+          </p>
         </Link>
-
-        {!inStock && (
-          <span className="mt-1 text-[9px] font-semibold text-red-500">
-            Out of Stock
-          </span>
-        )}
 
         {/* PRICE */}
 
-        <div className="mt-2 flex min-h-[30px] flex-wrap items-baseline gap-x-2 gap-y-1">
-          <span className="text-[15px] font-extrabold text-[#252525]">
-            ৳ {formatPrice(price)}
+        <div className="flex min-h-8 flex-wrap items-baseline gap-x-2">
+          <span className="text-lg font-extrabold tracking-tight text-gray-950 xl:text-xl">
+            ৳ {formatPrice(currentPrice)}
           </span>
 
-          {oldPrice > price && (
-            <span className="text-[10px] font-medium text-gray-400 line-through">
+          {oldPrice > currentPrice && (
+            <del className="text-xs font-medium text-gray-400">
               ৳ {formatPrice(oldPrice)}
-            </span>
+            </del>
           )}
         </div>
 
-        {/* ACTIONS */}
+        {/* ADD TO CART + VIEW DETAILS */}
 
-        <div className="mt-auto flex items-center gap-2 pt-3">
+        <div className="mt-auto grid grid-cols-[1fr_36px] items-center gap-1.5 pt-2 xl:grid-cols-[1fr_46px] xl:gap-2">
+
           <button
             type="button"
-            disabled={
-              !inStock ||
-              typeof addTocart !== "function"
-            }
-            onClick={handleAddToCart}
-            className="flex h-[42px] min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border border-[#ead5b8] bg-white px-2 text-[10px] font-semibold text-[#654016] shadow-[0_2px_8px_rgba(107,59,10,0.08)] transition hover:border-[#c9a27a] hover:bg-[#fffaf3] active:scale-[0.98] disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-400 sm:text-xs"
+            onClick={handleCart}
+            disabled={!inStock}
+            className="flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#e8d5bd] bg-white px-1 text-[11px] font-semibold text-[#6b3f0f] shadow-sm transition hover:border-[#6b3f0f] hover:bg-[#fff9f1] disabled:cursor-not-allowed disabled:opacity-50 xl:min-h-[45px] xl:gap-2 xl:px-2 xl:text-sm"
           >
-            <ShoppingBasket size={15} />
-            {inStock ? "Add to Cart" : "Discontinued"}
+            {added ? <Check size={15} /> : <ShoppingBasket size={15} />}
+            {added ? "Added" : hasVariants ? "Options" : "Add to Cart"}
           </button>
 
           <Link
-            href={productHref}
-            title="View Product"
-            aria-label={`View ${product.name || "product"}`}
-            className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-500 shadow-sm transition hover:border-[#c9a27a] hover:text-[#6b3b0a]"
+            href={productUrl}
+            aria-label="View product details"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm transition hover:border-[#6b3f0f] hover:text-[#6b3f0f] xl:h-[45px] xl:w-[45px]"
           >
-            <Eye size={16} />
+            <Eye size={17} />
           </Link>
+
         </div>
+
       </div>
+
     </article>
   );
 }
@@ -710,7 +699,7 @@ export default function HotDealOfTheDay() {
                 item?.product?._id ||
                 index
               }
-              className="h-auto"
+              className="!h-auto"
             >
               <HotDealProductCard item={item} />
             </SwiperSlide>

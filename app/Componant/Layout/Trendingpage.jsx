@@ -1,8 +1,14 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import {
+  Heart,
+  GitCompareArrows,
+  Eye,
+  ShoppingBasket,
+  Check,
+} from "lucide-react";
 import useStore from "../../../Data/store"
 // ==========================================
 // API CONFIGURATION
@@ -115,8 +121,11 @@ function Banners({ list = [] }) {
 }
 
 // ==========================================
-// PRODUCT CARD
+// PRODUCT CARD (Flash Sale design)
 // ==========================================
+
+const actionButton =
+  "relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border bg-white shadow-[0_2px_8px_rgba(0,0,0,0.10)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:h-9 sm:w-9";
 
 function ProductCard({
   item,
@@ -125,142 +134,207 @@ function ProductCard({
   onCompare,
 }) {
   const product = item?.product;
-const {addTocart}=useStore()
+  const addToCart = useStore((state) => state.addToCart);
+
+  const [added, setAdded] = useState(false);
+  const [liked, setLiked] = useState(false);
+  const [compared, setCompared] = useState(false);
+
+  useEffect(() => {
+    if (!added) return;
+
+    const timer = setTimeout(() => setAdded(false), 1500);
+
+    return () => clearTimeout(timer);
+  }, [added]);
+
   if (!product) return null;
 
   const productUrl = getProductUrl(product.slug);
+  const image = getImage(product.image) || "/placeholder.png";
+
+  const handleCart = () => {
+    const cartProduct = { ...product, image };
+
+    if (onAddToCart) {
+      onAddToCart(cartProduct);
+    } else {
+      addToCart(cartProduct);
+    }
+
+    setAdded(true);
+  };
+
+  const handleWishlist = () => {
+    setLiked((prev) => !prev);
+    onWishlist?.(product);
+  };
+
+  const handleCompare = () => {
+    setCompared((prev) => !prev);
+    onCompare?.(product);
+  };
+
+  const handleImageError = (event) => {
+    event.currentTarget.onerror = null;
+    event.currentTarget.src = "/placeholder.png";
+  };
 
   return (
-    <article className="relative flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm transition hover:shadow-md">
+    <article className="group flex h-full min-h-[360px] flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl sm:min-h-[410px]">
 
-      {/* DISCOUNT */}
+      {/* PRODUCT IMAGE SECTION */}
 
-      {Number(product.discountPercent) > 0 && (
-        <span className="absolute left-3 top-3 z-10 rounded-full bg-red-400 px-3 py-1 text-xs font-bold text-white">
-          {product.discountPercent}%
-        </span>
-      )}
+      <div className="relative bg-white">
 
-      {/* PRODUCT BADGE */}
+        <Link href={productUrl} className="relative block">
 
-      {BADGES[item.badge] && (
-        <span className="absolute right-3 top-3 z-10 rounded-full bg-amber-950 px-3 py-1 text-xs font-semibold text-white">
-          {BADGES[item.badge]}
-        </span>
-      )}
+          {/* TOP BADGES */}
 
-      {/* PRODUCT IMAGE */}
+          <div className="absolute left-2 right-2 top-2 z-10 flex items-start justify-between gap-1 sm:left-3 sm:right-3 sm:top-3">
 
-      <Link
-        href={productUrl}
-        className="block px-4 pb-2 pt-12"
-      >
-        <img
-          src={getImage(product.image) || undefined}
-          alt={product.name || "Product"}
-          loading="lazy"
-          className="h-40 w-full object-contain"
-        />
-      </Link>
+            <div className="flex flex-col items-start gap-1">
+              {Number(product.discountPercent) > 0 && (
+                <span className="whitespace-nowrap rounded-full bg-[#ff6b70] px-2 py-1 text-[10px] font-bold text-white shadow-md sm:px-3 sm:py-1.5 sm:text-xs">
+                  {product.discountPercent}% OFF
+                </span>
+              )}
 
-      {/* OFFICIAL + ACTIONS */}
+              {item.isOfficial && (
+                <span className="rounded-full bg-green-700 px-2 py-1 text-[10px] font-bold text-white shadow-md sm:px-3">
+                  Official
+                </span>
+              )}
+            </div>
 
-      <div className="flex min-h-10 items-center justify-between px-3 pb-2">
+            {BADGES[item.badge] && (
+              <span className="whitespace-nowrap rounded-full bg-[#4a2c0f] px-2 py-1 text-[10px] font-bold text-white shadow-md sm:px-3 sm:py-1.5 sm:text-xs">
+                {BADGES[item.badge]}
+              </span>
+            )}
 
-        {item.isOfficial ? (
-          <span className="rounded-full bg-green-700 px-5 py-1 text-xs font-bold text-white">
-            Official
-          </span>
-        ) : (
-          <span />
-        )}
+          </div>
 
-        <div className="flex gap-2">
+          {/* PRODUCT IMAGE */}
 
-          {onWishlist && (
-            <button
-              type="button"
-              aria-label="Wishlist"
-              onClick={() => onWishlist(product)}
-              className="h-8 w-8 rounded-full border transition hover:bg-gray-100"
-            >
-              ♡
-            </button>
-          )}
+          <div className="flex h-[190px] items-center justify-center overflow-hidden px-3 pt-9 sm:h-[250px] sm:px-4 md:h-[260px]">
+            <img
+              src={image}
+              alt={product.name || "Product"}
+              loading="lazy"
+              onError={handleImageError}
+              className="h-full w-full object-contain p-2 transition-transform duration-500 group-hover:scale-105"
+            />
+          </div>
 
-          {onCompare && (
-            <button
-              type="button"
-              aria-label="Compare"
-              onClick={() => onCompare(product)}
-              className="h-8 w-8 rounded-full border transition hover:bg-gray-100"
-            >
-              ⇄
-            </button>
-          )}
+        </Link>
 
-        </div>
       </div>
 
-      {/* PRODUCT DETAILS */}
+      {/* PRODUCT INFORMATION */}
 
-      <div className="flex flex-1 flex-col gap-3 bg-gray-100 p-4">
+      <div className="relative z-10 flex flex-1 flex-col gap-3 rounded-tl-[26px] bg-[#f7f7f7] px-2.5 pb-4 pt-4 sm:px-4 sm:pb-5">
 
-        <Link
-          href={productUrl}
-          className="text-sm text-gray-700"
-        >
-          {product.name}
+        {/* FLOATING WISHLIST & COMPARE */}
 
-          {" "}
+        <div className="absolute -top-[39px] right-0 z-20 flex h-10 items-center gap-1.5 rounded-tr-[22px] bg-[#f7f7f7] pl-1 pr-2 sm:-top-[43px] sm:h-11 sm:gap-2 sm:rounded-tr-[26px] sm:pl-2 sm:pr-3">
 
-          <b
-            className={
-              product.inStock
-                ? "text-green-600"
-                : "text-red-600"
-            }
+          {/* LEFT CURVE */}
+
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 44 44"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute bottom-0 right-[calc(100%-1px)] h-10 w-8 fill-[#f7f7f7] sm:h-11 sm:w-11"
           >
-            {product.inStock ? "In Stock" : "Out of Stock"}
-          </b>
+            <path d="M0 44 C28 44 18 0 44 0 V44 Z" />
+          </svg>
+
+          <button
+            type="button"
+            onClick={handleWishlist}
+            aria-label="Toggle wishlist"
+            aria-pressed={liked}
+            className={`${actionButton} ${
+              liked
+                ? "border-red-200 text-red-500"
+                : "border-gray-200 text-gray-500 hover:border-red-200 hover:text-red-500"
+            }`}
+          >
+            <Heart size={16} strokeWidth={1.7} fill={liked ? "currentColor" : "none"} />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCompare}
+            aria-label="Toggle compare"
+            aria-pressed={compared}
+            className={`${actionButton} ${
+              compared
+                ? "border-[#6b3f0f] text-[#6b3f0f]"
+                : "border-gray-200 text-gray-500 hover:border-[#6b3f0f] hover:text-[#6b3f0f]"
+            }`}
+          >
+            <GitCompareArrows size={15} strokeWidth={1.7} />
+          </button>
+
+        </div>
+
+        {/* NAME + STOCK */}
+
+        <Link href={productUrl}>
+          <p className="line-clamp-2 min-h-[40px] text-[13px] font-medium leading-5 text-gray-700 transition hover:text-[#6b3f0f] sm:text-sm">
+            {product.name}{" "}
+            <span
+              className={`font-bold ${
+                product.inStock ? "text-green-600" : "text-red-500"
+              }`}
+            >
+              {product.inStock ? "In Stock" : "Out of Stock"}
+            </span>
+          </p>
         </Link>
 
         {/* PRICE */}
 
-        <p className="mt-auto font-bold">
-          {taka(product.price)}
+        <div className="flex min-h-8 flex-wrap items-baseline gap-x-2">
+          <span className="text-lg font-extrabold tracking-tight text-gray-950 sm:text-xl">
+            {taka(product.price)}
+          </span>
 
-          {Number(product.oldPrice) > 0 && (
-            <del className="ml-2 text-xs font-normal text-gray-400">
+          {Number(product.oldPrice) > Number(product.price) && (
+            <del className="text-xs font-medium text-gray-400">
               {taka(product.oldPrice)}
             </del>
           )}
-        </p>
+        </div>
 
-        {/* BUTTONS */}
+        {/* ADD TO CART + VIEW DETAILS */}
 
-        <div className="flex gap-2">
+        <div className="mt-auto grid grid-cols-[1fr_36px] items-center gap-1.5 pt-2 sm:grid-cols-[1fr_46px] sm:gap-2">
 
           <button
             type="button"
+            onClick={handleCart}
             disabled={!product.inStock}
-            onClick={() => addTocart?.(product)}
-            className="flex-1 rounded-xl border border-amber-200 bg-white py-2 text-sm font-semibold text-amber-900 transition hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#e8d5bd] bg-white px-1 text-[11px] font-semibold text-[#6b3f0f] shadow-sm transition hover:border-[#6b3f0f] hover:bg-[#fff9f1] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[45px] sm:gap-2 sm:px-2 sm:text-sm"
           >
-            🛒 Add to Cart
+            {added ? <Check size={15} /> : <ShoppingBasket size={15} />}
+            {added ? "Added" : "Add to Cart"}
           </button>
 
           <Link
             href={productUrl}
-            aria-label="View product"
-            className="grid h-10 w-10 place-items-center rounded-full border bg-white transition hover:bg-gray-50"
+            aria-label="View product details"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm transition hover:border-[#6b3f0f] hover:text-[#6b3f0f] sm:h-[45px] sm:w-[45px]"
           >
-            👁
+            <Eye size={17} />
           </Link>
 
         </div>
 
       </div>
+
     </article>
   );
 }
